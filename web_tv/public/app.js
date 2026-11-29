@@ -120,6 +120,7 @@
     supabaseConnected: null,
     filterMode: 'playable',
     searchQuery: '',
+    visibleLimit: 24,
     currentConsoleKey: null,
     selectedGame: null,
     isPlaying: false,
@@ -485,7 +486,7 @@
       <button class="game-card" data-game-id="${g.id}" data-game-idx="${idx}">
         <div class="game-cover-wrap">
           <div class="game-cover-fallback">${escapeHtml(g.title)}</div>
-          ${g.coverUrl ? `<img src="${escapeHtml(g.coverUrl)}" alt="${escapeHtml(g.title)}" loading="lazy" onerror="this.remove()">` : ''}
+          ${g.coverUrl ? `<img src="${escapeHtml(g.coverUrl)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
           <span class="game-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ WEB' : '📺 APK'}</span>
         </div>
         <div class="game-card-body">
@@ -494,6 +495,22 @@
         </div>
       </button>
     `;
+  }
+
+  function renderPaginatedGrid(grid, list, rerenderFn) {
+    const shown = list.slice(0, state.visibleLimit);
+    const remaining = list.length - shown.length;
+    grid.innerHTML = shown.map((g, i) => gameCardHtml(g, i)).join('') + (remaining > 0
+      ? `<div class="load-more-wrap"><button class="secondary-btn load-more-btn">Mostrar más juegos (${remaining} restantes)</button></div>`
+      : '');
+    bindGameCards(grid, shown);
+    const moreBtn = grid.querySelector('.load-more-btn');
+    if (moreBtn) {
+      moreBtn.onclick = () => {
+        state.visibleLimit += 24;
+        rerenderFn();
+      };
+    }
   }
 
   function renderHomeCatalog() {
@@ -528,8 +545,7 @@
       return;
     }
 
-    grid.innerHTML = list.slice(0, 120).map((g, i) => gameCardHtml(g, i)).join('');
-    bindGameCards(grid, list);
+    renderPaginatedGrid(grid, list, renderHomeCatalog);
   }
 
   function bindGameCards(container, list) {
@@ -543,6 +559,7 @@
 
   function openConsoleHub(consoleKey) {
     state.currentConsoleKey = consoleKey;
+    state.visibleLimit = 24;
     showView('console');
     renderConsoleHub(consoleKey);
   }
@@ -581,8 +598,7 @@
 
     const grid = $('#hubGamesGrid');
     if (consoleGames.length > 0) {
-      grid.innerHTML = consoleGames.map((g, i) => gameCardHtml(g, i)).join('');
-      bindGameCards(grid, consoleGames);
+      renderPaginatedGrid(grid, consoleGames, () => renderConsoleHub(consoleKey));
       return;
     }
 
@@ -739,6 +755,7 @@
       $('#playerRoomHint').textContent = `Sala QR: ${state.roomCode} · Teclado: Flechas, Z/X/A/S, Enter, Shift`;
 
       state.isPlaying = true;
+      document.body.classList.add('is-playing');
       if (state.currentBlobUrl) {
         try { URL.revokeObjectURL(state.currentBlobUrl); } catch (_e) {}
       }
@@ -784,6 +801,7 @@
 
   function stopGame() {
     state.isPlaying = false;
+    document.body.classList.remove('is-playing');
     $('#ejsFrame').srcdoc = '';
     if (state.currentBlobUrl) {
       try { URL.revokeObjectURL(state.currentBlobUrl); } catch (_e) {}
@@ -1056,10 +1074,16 @@
 
     $('#supabaseStatusBadge').onclick = () => loadGamesFromSupabase();
 
+    let searchTimer = null;
     $('#searchInput').addEventListener('input', (e) => {
-      state.searchQuery = e.target.value;
-      showView('home');
-      renderHomeCatalog();
+      const val = e.target.value;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.searchQuery = val;
+        state.visibleLimit = 24;
+        showView('home');
+        renderHomeCatalog();
+      }, 180);
     });
 
     $$('.filter-chip').forEach((chip) => {
@@ -1067,6 +1091,7 @@
         $$('.filter-chip').forEach((c) => c.classList.remove('active'));
         chip.classList.add('active');
         state.filterMode = chip.dataset.filter;
+        state.visibleLimit = 24;
         renderHomeCatalog();
       };
     });
