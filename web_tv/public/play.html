@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Insert Coins · Jugando</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #f3f6ff;
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+      overflow: hidden;
+    }
+    .bar {
+      height: 48px;
+      padding: 0 14px;
+      background: #111522;
+      border-bottom: 1px solid #262e45;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .title {
+      font-weight: 800;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: #1d253b;
+      color: #ffd166;
+      white-space: nowrap;
+    }
+    .bar-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 7px 13px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-pad { background: #26314d; color: #fff; }
+    .btn-exit { background: #dc2626; color: #fff; }
+    .stage-wrap {
+      width: 100%;
+      height: calc(100vh - 48px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+    /* Cap framebuffer resolution to save Smart TV GPU/RAM while keeping crisp 4:3/16:10 fit */
+    #game {
+      width: min(100vw, 854px);
+      height: min(calc(100vh - 48px), 540px);
+      background: #000;
+    }
+    .err-box {
+      padding: 24px;
+      text-align: center;
+      max-width: 480px;
+    }
+    .err-box p { color: #cbd5e1; font-size: 14px; }
+    .qr-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.88);
+      display: none;
+      place-items: center;
+      padding: 16px;
+    }
+    .qr-card {
+      background: #141a2b;
+      border: 1px solid #2e3854;
+      border-radius: 18px;
+      padding: 20px;
+      width: min(360px, 100%);
+      text-align: center;
+    }
+    .qr-card h3 { margin: 0 0 8px; font-size: 18px; }
+    .qr-card p { margin: 0 0 12px; color: #9aa6c4; font-size: 13px; }
+    .qr-box {
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 12px;
+      background: #fff;
+      padding: 8px;
+      border-radius: 10px;
+    }
+    .qr-box svg { width: 100%; height: 100%; display: block; }
+    .qr-url {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #303a56;
+      background: #0b0e17;
+      color: #fff;
+      font-size: 11px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-left">
+      <span id="gameTitle" class="title">Cargando juego…</span>
+      <span id="roomBadge" class="room-pill">SALA: ------</span>
+    </div>
+    <div class="bar-actions">
+      <button id="qrBtn" class="btn-pad">📱 Mando QR</button>
+      <button id="exitBtn" class="btn-exit">■ Salir</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div id="game"></div>
+  </main>
+
+  <div id="qrOverlay" class="qr-overlay">
+    <div class="qr-card">
+      <h3>Conectar mando móvil</h3>
+      <p id="qrSub">Escanea el QR con tu móvil (Sala ------)</p>
+      <div id="qrSvg" class="qr-box"></div>
+      <input id="qrUrlInput" class="qr-url" type="text" readonly>
+      <button id="closeQrBtn" class="btn-pad" style="width:100%">Cerrar</button>
+    </div>
+  </div>
+
+  <script src="/qr.js"></script>
+  <script>
+    'use strict';
+
+    // Force 1x pixel ratio to avoid 4K WebGL framebuffer OOM crashes on Smart TVs
+    try {
+      Object.defineProperty(window, 'devicePixelRatio', { get: function () { return 1; } });
+    } catch (_e) {}
+
+    var SUPABASE_WS = 'wss://jncqbrijyptefsgljwjx.supabase.co/realtime/v1/websocket?apikey=sb_publishable_sDt_KaaLFQwIRcGOTqjHiA_3WIxRQV3&vsn=1.0.0';
+    var PAD_TO_EJS_KEY = {
+      UP: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
+      DOWN: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+      LEFT: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+      RIGHT: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+      B: { key: 'z', code: 'KeyZ', keyCode: 90 },
+      CROSS: { key: 'z', code: 'KeyZ', keyCode: 90 },
+      A: { key: 'x', code: 'KeyX', keyCode: 88 },
+      CIRCLE: { key: 'x', code: 'KeyX', keyCode: 88 },
+      Y: { key: 'a', code: 'KeyA', keyCode: 65 },
+      SQUARE: { key: 'a', code: 'KeyA', keyCode: 65 },
+      X: { key: 's', code: 'KeyS', keyCode: 83 },
+      TRIANGLE: { key: 's', code: 'KeyS', keyCode: 83 },
+      L: { key: 'q', code: 'KeyQ', keyCode: 81 },
+      L1: { key: 'q', code: 'KeyQ', keyCode: 81 },
+      R: { key: 'w', code: 'KeyW', keyCode: 87 },
+      R1: { key: 'w', code: 'KeyW', keyCode: 87 },
+      SELECT: { key: 'Shift', code: 'ShiftRight', keyCode: 16 },
+      START: { key: 'Enter', code: 'Enter', keyCode: 13 }
+    };
+
+    function getLaunchConfig() {
+      var qs = new URLSearchParams(location.search);
+      var stored = null;
+      try { stored = JSON.parse(sessionStorage.getItem('ic_play_cfg') || 'null'); } catch (_e) {}
+      var cfg = {
+        title: qs.get('title') || (stored && stored.title) || 'Insert Coins',
+        core: qs.get('core') || (stored && stored.core) || 'nes',
+        romUrl: qs.get('rom') || (stored && stored.romUrl) || '',
+        padSys: qs.get('sys') || (stored && stored.padSys) || 'snes',
+        roomCode: (qs.get('room') || (stored && stored.roomCode) || 'PLAY01').toUpperCase()
+      };
+      return cfg;
+    }
+
+    var cfg = getLaunchConfig();
+    document.getElementById('gameTitle').textContent = cfg.title;
+    document.getElementById('roomBadge').textContent = 'SALA: ' + cfg.roomCode;
+
+    function goBack() {
+      location.href = '/';
+    }
+
+    document.getElementById('exitBtn').onclick = goBack;
+
+    var padUrl = location.origin + '/pad?room=' + encodeURIComponent(cfg.roomCode) + '&sys=' + encodeURIComponent(cfg.padSys);
+    document.getElementById('qrSub').textContent = 'Escanea el QR con tu móvil (Sala ' + cfg.roomCode + ')';
+    document.getElementById('qrUrlInput').value = padUrl;
+    if (window.InsertCoinsQR) {
+      document.getElementById('qrSvg').innerHTML = window.InsertCoinsQR.renderSvg(padUrl, { margin: 2 });
+    }
+    document.getElementById('qrBtn').onclick = function () {
+      document.getElementById('qrOverlay').style.display = 'grid';
+    };
+    document.getElementById('closeQrBtn').onclick = function () {
+      document.getElementById('qrOverlay').style.display = 'none';
+    };
+
+    // Lightweight Supabase Realtime listener for mobile pads
+    (function connectPads() {
+      var ws = null;
+      var ref = 1;
+      var connected = false;
+      var players = new Map();
+      var hb = null;
+      var topic = 'realtime:pad:' + cfg.roomCode;
+
+      function sendBroadcast(payload) {
+        if (!ws || ws.readyState !== 1 || !connected) return;
+        ws.send(JSON.stringify({
+          topic: topic,
+          event: 'broadcast',
+          payload: { type: 'broadcast', event: 'pad_event', payload: payload },
+          ref: String(ref++)
+        }));
+      }
+
+      function nextFree() {
+        var used = new Set();
+        players.forEach(function (p) { used.add(p.player); });
+        for (var i = 1; i <= 4; i++) if (!used.has(i)) return i;
+        return 0;
+      }
+
+      function dispatchKey(btn, down) {
+        var map = PAD_TO_EJS_KEY[btn];
+        if (!map) return;
+        var ev = new KeyboardEvent(down ? 'keydown' : 'keyup', {
+          key: map.key,
+          code: map.code,
+          keyCode: map.keyCode,
+          which: map.keyCode,
+          bubbles: true,
+          cancelable: true
+        });
+        (document.activeElement || document.body).dispatchEvent(ev);
+        window.dispatchEvent(ev);
+      }
+
+      function open() {
+        ws = new WebSocket(SUPABASE_WS);
+        ws.onopen = function () {
+          ws.send(JSON.stringify({
+            topic: topic,
+            event: 'phx_join',
+            payload: { config: { broadcast: { self: false, ack: false } } },
+            ref: String(ref++)
+          }));
+          hb = setInterval(function () {
+            if (ws && ws.readyState === 1) {
+              ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb_' + (ref++) }));
+            }
+          }, 20000);
+        };
+        ws.onmessage = function (e) {
+          var msg;
+          try { msg = JSON.parse(e.data); } catch (_err) { return; }
+          if (msg.event === 'phx_reply' && msg.topic === topic && msg.payload && msg.payload.status === 'ok') {
+            connected = true;
+          } else if (msg.event === 'broadcast' && msg.payload && msg.payload.event === 'pad_event') {
+            var m = msg.payload.payload;
+            if (!m || !m.t) return;
+            if (m.t === 'join' && m.cid) {
+              var ex = players.get(m.cid);
+              var pl = ex ? ex.player : nextFree();
+              if (!pl) { sendBroadcast({ t: 'bye', cid: m.cid }); return; }
+              players.set(m.cid, { cid: m.cid, player: pl });
+              sendBroadcast({ t: 'hello', cid: m.cid, player: pl, sys: cfg.padSys, cam: false });
+            } else if (m.t === 'leave' && m.cid) {
+              players.delete(m.cid);
+            } else if (m.t === 'menu') {
+              goBack();
+            } else if (m.t === 'btn' && m.b) {
+              dispatchKey(m.b, !!m.d);
+            }
+          }
+        };
+        ws.onclose = function () {
+          connected = false;
+          if (hb) clearInterval(hb);
+          setTimeout(open, 3000);
+        };
+      }
+
+      open();
+    })();
+
+    if (!cfg.romUrl) {
+      document.getElementById('game').innerHTML = '<div class="err-box"><h3>No hay ROM seleccionada</h3><p>Vuelve al menú para elegir un juego.</p></div>';
+    } else {
+      window.EJS_player = '#game';
+      window.EJS_core = cfg.core;
+      window.EJS_gameName = cfg.title;
+      window.EJS_color = '#FFB300';
+      window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+      window.EJS_gameUrl = cfg.romUrl;
+      window.EJS_startOnLoaded = true;
+      window.EJS_language = 'es-ES';
+      window.EJS_threads = false;
+      window.EJS_defaultOptions = { shader: 'disabled' };
+
+      var s = document.createElement('script');
+      s.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+      document.body.appendChild(s);
+    }
+  </script>
+</body>
+</html>

@@ -84,27 +84,6 @@
     'res:arcade_poster': '/assets/res/arcade_poster.png'
   };
 
-  const PAD_TO_EJS_KEY = {
-    UP: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
-    DOWN: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
-    LEFT: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
-    RIGHT: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
-    B: { key: 'z', code: 'KeyZ', keyCode: 90 },
-    CROSS: { key: 'z', code: 'KeyZ', keyCode: 90 },
-    A: { key: 'x', code: 'KeyX', keyCode: 88 },
-    CIRCLE: { key: 'x', code: 'KeyX', keyCode: 88 },
-    Y: { key: 'a', code: 'KeyA', keyCode: 65 },
-    SQUARE: { key: 'a', code: 'KeyA', keyCode: 65 },
-    X: { key: 's', code: 'KeyS', keyCode: 83 },
-    TRIANGLE: { key: 's', code: 'KeyS', keyCode: 83 },
-    L: { key: 'q', code: 'KeyQ', keyCode: 81 },
-    L1: { key: 'q', code: 'KeyQ', keyCode: 81 },
-    R: { key: 'w', code: 'KeyW', keyCode: 87 },
-    R1: { key: 'w', code: 'KeyW', keyCode: 87 },
-    SELECT: { key: 'Shift', code: 'ShiftRight', keyCode: 16 },
-    START: { key: 'Enter', code: 'Enter', keyCode: 13 }
-  };
-
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -123,7 +102,6 @@
     visibleLimit: 24,
     currentConsoleKey: null,
     selectedGame: null,
-    isPlaying: false,
     roomCode: '',
     padSys: 'snes',
     players: new Map() // cid -> { cid, player, sys, manual }
@@ -678,28 +656,24 @@
     $('#apkModal').classList.remove('hidden');
   }
 
-  async function fetchRomBlob(url, headers) {
-    const resp = await fetch(url, headers ? { headers } : undefined);
+  async function probeRomUrl(url, headers) {
+    const opts = { method: 'HEAD' };
+    if (headers) opts.headers = headers;
+    const resp = await fetch(url, opts);
     if (!resp.ok) {
-      let msg = `HTTP ${resp.status}`;
-      try {
-        const j = await resp.clone().json();
-        if (j?.error) msg = j.error;
-      } catch (_e) {}
-      throw new Error(msg);
+      if (resp.status === 413) {
+        throw new Error('La ROM supera el límite de 4.5 MB del proxy Vercel. Habilita CORS en Supabase para cargarla directo.');
+      }
+      throw new Error(`HTTP ${resp.status}`);
     }
     const ct = (resp.headers.get('content-type') || '').toLowerCase();
     if (ct.includes('text/html') || ct.includes('application/json')) {
       throw new Error('La URL devolvió HTML/JSON en lugar de una ROM binaria.');
     }
-    const blob = await resp.blob();
-    if (blob.size < 128) {
-      throw new Error('Archivo ROM vacío o dañado.');
-    }
-    return URL.createObjectURL(blob);
+    return url;
   }
 
-  async function resolveDirectPlayableUrl(game) {
+  async function resolvePlayableRomUrl(game) {
     const candidates = game.romCandidates && game.romCandidates.length ? game.romCandidates : [game.romUrl];
     let lastError = 'No se encontró ninguna URL de ROM válida.';
 
@@ -710,25 +684,23 @@
         continue;
       }
 
-      // 1. Intento directo desde navegador (soporta cualquier tamaño si el origen permite CORS)
+      // 1. Intento directo (zero-RAM HEAD check; si hay CORS funciona con cualquier tamaño)
       try {
         const isPublicSupabase = candidate.includes('/storage/v1/object/public/');
         const headers = (!isPublicSupabase && candidate.includes('supabase.co'))
           ? { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
           : undefined;
-        const blobUrl = await fetchRomBlob(candidate, headers);
-        return { url: candidate, blobUrl };
+        return await probeRomUrl(candidate, headers);
       } catch (directErr) {
         lastError = directErr?.message || 'Bloqueo CORS';
       }
 
-      // 2. Fallback automático por proxy Vercel (/api/rom) mismo origen (evita CORS y envía Referer/apikey)
+      // 2. Fallback automático por proxy Vercel (/api/rom) mismo origen
       try {
         const proxyUrl = `/api/rom?url=${encodeURIComponent(candidate)}`;
-        const blobUrl = await fetchRomBlob(proxyUrl);
-        return { url: proxyUrl, blobUrl };
+        return await probeRomUrl(proxyUrl);
       } catch (proxyErr) {
-        lastError = `Error al cargar ROM (${proxyErr?.message || lastError})`;
+        lastError = `Error al verificar ROM (${proxyErr?.message || lastError})`;
       }
     }
 
@@ -742,77 +714,44 @@
     const playBtn = $('#gmPlayBtn');
 
     playBtn.disabled = true;
-    playBtn.textContent = '⏳ CARGANDO ROM…';
+    playBtn.textContent = '⏳ PREPARANDO JUEGO…';
     status.className = 'gm-status';
-    status.textContent = 'Descargando ROM desde Supabase Storage…';
+    status.textContent = 'Verificando ROM y liberando memoria del navegador…';
     status.classList.remove('hidden');
 
     try {
-      const resolved = await resolveDirectPlayableUrl(game);
-      status.classList.add('hidden');
-      $('#gmDetailBody').classList.add('hidden');
-      $('#gmPlayerBody').classList.remove('hidden');
-      $('#playerRoomHint').textContent = `Sala QR: ${state.roomCode} · Teclado: Flechas, Z/X/A/S, Enter, Shift`;
+      const romUrl = await resolvePlayableRomUrl(game);
+      const roomCode = state.roomCode || generateRoomCode();
+      const cfg = {
+        title: game.title,
+        core: game.ejsCore || 'nes',
+        romUrl,
+        padSys: game.padSys || 'snes',
+        roomCode
+      };
 
-      state.isPlaying = true;
-      document.body.classList.add('is-playing');
-      if (state.currentBlobUrl) {
-        try { URL.revokeObjectURL(state.currentBlobUrl); } catch (_e) {}
-      }
-      state.currentBlobUrl = resolved.blobUrl;
+      try {
+        sessionStorage.setItem('ic_play_cfg', JSON.stringify(cfg));
+      } catch (_e) {}
 
-      const ejsCore = game.ejsCore || 'nes';
-      const safeTitle = JSON.stringify(game.title);
-      const safeCore = JSON.stringify(ejsCore);
-      const safeRomUrl = JSON.stringify(resolved.blobUrl);
-
-      $('#ejsFrame').srcdoc = `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<style>
-  html, body, #game { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-</style>
-</head>
-<body>
-  <div id="game"></div>
-  <script>
-    window.EJS_player = '#game';
-    window.EJS_core = ${safeCore};
-    window.EJS_gameName = ${safeTitle};
-    window.EJS_color = '#FFB300';
-    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
-    window.EJS_gameUrl = ${safeRomUrl};
-    window.EJS_startOnLoaded = true;
-    window.EJS_language = 'es-ES';
-  </script>
-  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
-</body>
-</html>`;
+      const qs = new URLSearchParams({
+        room: cfg.roomCode,
+        core: cfg.core,
+        sys: cfg.padSys,
+        title: cfg.title,
+        rom: cfg.romUrl
+      });
+      window.location.href = `/play?${qs.toString()}`;
     } catch (err) {
       status.className = 'gm-status err';
       status.textContent = `⚠ ${err.message}`;
       status.classList.remove('hidden');
-    } finally {
       playBtn.disabled = false;
       playBtn.textContent = '▶ JUGAR EN NAVEGADOR';
     }
   }
 
-  function stopGame() {
-    state.isPlaying = false;
-    document.body.classList.remove('is-playing');
-    $('#ejsFrame').srcdoc = '';
-    if (state.currentBlobUrl) {
-      try { URL.revokeObjectURL(state.currentBlobUrl); } catch (_e) {}
-      state.currentBlobUrl = null;
-    }
-    $('#gmPlayerBody').classList.add('hidden');
-    $('#gmDetailBody').classList.remove('hidden');
-  }
-
   function closeModal(id) {
-    if (id === 'gameModal') stopGame();
     $(`#${id}`)?.classList.add('hidden');
   }
 
@@ -896,30 +835,6 @@
     return 0;
   }
 
-  function forwardKeyToEmulator(buttonName, isDown) {
-    const mapping = PAD_TO_EJS_KEY[buttonName];
-    if (!mapping || !state.isPlaying) return;
-    const frame = $('#ejsFrame');
-    const win = frame?.contentWindow;
-    const doc = frame?.contentDocument;
-    if (!win || !doc) return;
-
-    const evtType = isDown ? 'keydown' : 'keyup';
-    const evtInit = {
-      key: mapping.key,
-      code: mapping.code,
-      keyCode: mapping.keyCode,
-      which: mapping.keyCode,
-      bubbles: true,
-      cancelable: true
-    };
-    try {
-      const target = doc.activeElement || doc.body || doc;
-      target.dispatchEvent(new KeyboardEvent(evtType, evtInit));
-      win.dispatchEvent(new KeyboardEvent(evtType, evtInit));
-    } catch (_e) {}
-  }
-
   function handlePadEvent(m) {
     if (!m || !m.t) return;
     const cid = m.cid;
@@ -945,18 +860,6 @@
     if (m.t === 'leave' && cid) {
       state.players.delete(cid);
       updatePadsModalUI();
-      return;
-    }
-
-    if (m.t === 'menu') {
-      if (state.isPlaying) {
-        closeModal('gameModal');
-      }
-      return;
-    }
-
-    if (m.t === 'btn' && m.b) {
-      forwardKeyToEmulator(m.b, Boolean(m.d));
     }
   }
 
@@ -1130,7 +1033,6 @@
     };
 
     $('#gmPlayBtn').onclick = () => launchSelectedGame();
-    $('#playerStopBtn').onclick = () => stopGame();
 
     $('#btnProfile').onclick = () => $('#profileModal').classList.remove('hidden');
     $('#toggleLightBtn').onclick = () => { state.themeDark = false; applyTheme(); };

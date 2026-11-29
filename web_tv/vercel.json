@@ -3,7 +3,8 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/pad", "destination": "/pad.html" }
+    { "source": "/pad", "destination": "/pad.html" },
+    { "source": "/play", "destination": "/play.html" }
   ],
   "headers": [
     {

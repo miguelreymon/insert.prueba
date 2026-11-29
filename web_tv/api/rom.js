@@ -49,12 +49,24 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'URL de ROM inválida' });
   }
 
+  const isHead = req.method === 'HEAD';
+
   try {
-    const upstream = await fetch(targetUrl, {
+    let upstream = await fetch(targetUrl, {
+      method: isHead ? 'HEAD' : 'GET',
       headers: buildHeaders(targetUrl),
       redirect: 'follow',
       signal: AbortSignal.timeout(25000)
     });
+
+    if (isHead && upstream.status === 405) {
+      upstream = await fetch(targetUrl, {
+        method: 'GET',
+        headers: { ...buildHeaders(targetUrl), Range: 'bytes=0-127' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000)
+      });
+    }
 
     if (!upstream.ok) {
       return res.status(upstream.status).json({ error: `Origen devolvió HTTP ${upstream.status}` });
@@ -63,6 +75,18 @@ module.exports = async function handler(req, res) {
     const ct = (upstream.headers.get('content-type') || '').toLowerCase();
     if (ct.includes('text/html')) {
       return res.status(502).json({ error: 'El servidor origen devolvió HTML en lugar de una ROM.' });
+    }
+
+    if (isHead) {
+      const cl = Number(upstream.headers.get('content-length') || 0);
+      try { await upstream.body?.cancel(); } catch (_e) {}
+      if (cl > 4.4 * 1024 * 1024) {
+        return res.status(413).json({
+          error: `La ROM pesa ${(cl / (1024 * 1024)).toFixed(2)} MB y supera el límite de 4.5 MB del proxy Vercel.`
+        });
+      }
+      res.setHeader('Content-Type', 'application/octet-stream');
+      return res.status(200).end();
     }
 
     const arrayBuf = await upstream.arrayBuffer();
