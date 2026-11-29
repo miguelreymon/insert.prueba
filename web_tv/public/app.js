@@ -662,6 +662,27 @@
     $('#apkModal').classList.remove('hidden');
   }
 
+  async function fetchRomBlob(url, headers) {
+    const resp = await fetch(url, headers ? { headers } : undefined);
+    if (!resp.ok) {
+      let msg = `HTTP ${resp.status}`;
+      try {
+        const j = await resp.clone().json();
+        if (j?.error) msg = j.error;
+      } catch (_e) {}
+      throw new Error(msg);
+    }
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/json')) {
+      throw new Error('La URL devolvió HTML/JSON en lugar de una ROM binaria.');
+    }
+    const blob = await resp.blob();
+    if (blob.size < 128) {
+      throw new Error('Archivo ROM vacío o dañado.');
+    }
+    return URL.createObjectURL(blob);
+  }
+
   async function resolveDirectPlayableUrl(game) {
     const candidates = game.romCandidates && game.romCandidates.length ? game.romCandidates : [game.romUrl];
     let lastError = 'No se encontró ninguna URL de ROM válida.';
@@ -669,36 +690,29 @@
     for (const candidate of candidates) {
       if (!candidate) continue;
       if (/\.7z($|\?)/i.test(candidate)) {
-        lastError = 'La ROM está comprimida en .7z. En modo estático Vercel/navegador súbela en .zip o sin comprimir.';
+        lastError = 'La ROM está comprimida en .7z. Súbela en .zip o sin comprimir.';
         continue;
       }
 
+      // 1. Intento directo desde navegador (soporta cualquier tamaño si el origen permite CORS)
       try {
         const isPublicSupabase = candidate.includes('/storage/v1/object/public/');
         const headers = (!isPublicSupabase && candidate.includes('supabase.co'))
           ? { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
           : undefined;
-
-        const resp = await fetch(candidate, headers ? { headers } : undefined);
-        if (!resp.ok) {
-          lastError = `HTTP ${resp.status} al descargar la ROM desde Supabase.`;
-          continue;
-        }
-        // Verify we actually got bytes (not an HTML error page)
-        const ct = (resp.headers.get('content-type') || '').toLowerCase();
-        if (ct.includes('text/html')) {
-          lastError = 'La URL devolvió HTML en lugar del archivo ROM.';
-          continue;
-        }
-        const blob = await resp.blob();
-        if (blob.size < 128) {
-          lastError = 'Archivo ROM vacío o dañado.';
-          continue;
-        }
-        const blobUrl = URL.createObjectURL(blob);
+        const blobUrl = await fetchRomBlob(candidate, headers);
         return { url: candidate, blobUrl };
-      } catch (err) {
-        lastError = `Bloqueo CORS o error de red al acceder a la ROM (${err.message || 'Failed to fetch'}).`;
+      } catch (directErr) {
+        lastError = directErr?.message || 'Bloqueo CORS';
+      }
+
+      // 2. Fallback automático por proxy Vercel (/api/rom) mismo origen (evita CORS y envía Referer/apikey)
+      try {
+        const proxyUrl = `/api/rom?url=${encodeURIComponent(candidate)}`;
+        const blobUrl = await fetchRomBlob(proxyUrl);
+        return { url: proxyUrl, blobUrl };
+      } catch (proxyErr) {
+        lastError = `Error al cargar ROM (${proxyErr?.message || lastError})`;
       }
     }
 
