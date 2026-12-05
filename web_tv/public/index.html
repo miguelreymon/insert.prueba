@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Insert Coins · Smart TV</title>
+  <link rel="icon" type="image/webp" href="/assets/img/logo.webp">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="theme-light palette-3">
+
+  <!-- ========== 1. INTRO (CLAVE ÚNICA 12344 + 12 UNIVERSOS) ========== -->
+  <section id="introScreen" class="intro-screen">
+    <img class="in-gif" src="/assets/gifbg.webp" alt="">
+    <div class="in-shade"></div>
+    <div id="introUniBg" class="in-uni-bg"></div>
+
+    <header class="in-head">
+      <img class="in-logo" src="/assets/img/logo.webp" alt="Insert Coins">
+      <p class="in-tag">TU&nbsp;&nbsp;INFANCIA&nbsp;&nbsp;<span class="t-b">R</span><span class="t-g">E</span><span class="t-y">V</span><span class="t-b">I</span><span class="t-g">V</span><span class="t-y">E</span></p>
+    </header>
+
+    <!-- Paso 1: Teclado numérico de acceso -->
+    <div id="pinStep" class="in-gate">
+      <div id="kpCard" class="kp">
+        <div id="kpLabel" class="kp-label">INTRODUCE LA CLAVE DE ACCESO</div>
+
+        <div id="pinDots" class="kp-code" aria-live="polite">
+          <div class="kp-slot"></div>
+          <div class="kp-slot"></div>
+          <div class="kp-slot"></div>
+          <div class="kp-slot"></div>
+          <div class="kp-slot"></div>
+        </div>
+
+        <div class="kp-grid" role="group" aria-label="Teclado numérico">
+          <div class="kp-row">
+            <button type="button" class="kp-btn" data-f data-key="1">1</button>
+            <button type="button" class="kp-btn" data-f data-key="2">2</button>
+            <button type="button" class="kp-btn" data-f data-key="3">3</button>
+            <button type="button" class="kp-btn" data-f data-key="4">4</button>
+            <button type="button" class="kp-btn" data-f data-key="5">5</button>
+          </div>
+          <div class="kp-row">
+            <button type="button" class="kp-btn" data-f data-key="6">6</button>
+            <button type="button" class="kp-btn" data-f data-key="7">7</button>
+            <button type="button" class="kp-btn" data-f data-key="8">8</button>
+            <button type="button" class="kp-btn" data-f data-key="9">9</button>
+            <button type="button" class="kp-btn" data-f data-key="0">0</button>
+          </div>
+        </div>
+
+        <div class="kp-actions">
+          <button type="button" id="kpBackBtn" class="kp-mini-btn" data-f data-key="back">⌫ Borrar</button>
+          <button type="button" id="kpClearBtn" class="kp-mini-btn" data-f data-key="clear">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="badges" aria-label="Valoración Trustpilot">
+        <div class="tp-stars">
+          <span class="tp-star">★</span>
+          <span class="tp-star">★</span>
+          <span class="tp-star">★</span>
+          <span class="tp-star">★</span>
+          <span class="tp-star">★</span>
+        </div>
+        <div class="tp-count">4.386 reseñas</div>
+        <div class="tp-brand">TRUSTPILOT</div>
+      </div>
+    </div>
+
+    <!-- Paso 2: Selección de Universo (12 tarjetas) -->
+    <div id="universeStep" class="in-sec hidden">
+      <h2 class="in-sec-title">¿Cuál es tu Universo Favorito?</h2>
+      <div id="universeGrid" class="uni-grid"></div>
+      <button type="button" id="backToPinBtn" class="in-back-btn" data-f>← Volver a la clave</button>
+    </div>
+
+    <div class="in-ver">WEB TV · <span>v1.1</span></div>
+  </section>
+
+  <!-- ========== 2. DASHBOARD PRINCIPAL (LOCKED UNTIL PIN 12344) ========== -->
+  <div id="mainShell" class="main-shell hidden">
+
+    <!-- VISTA HOME -->
+    <section id="homeView" class="tv-stage home-view">
+      <div id="homeBgImg" class="home-bg-img"></div>
+      <div id="homeBgBright" class="home-bg-bright"></div>
+      <div class="home-scrim"></div>
+
+      <!-- Barra superior (.top) -->
+      <header class="top-bar">
+        <div class="top-left">
+          <img class="top-logo" src="/assets/img/logo.webp" alt="Insert Coins">
+          <span id="appVersionBadge" class="ver-badge" title="Versión Web TV">v1.1</span>
+        </div>
+
+        <nav class="nav-row" aria-label="Navegación principal">
+          <button type="button" id="navHomeBtn" class="nav-pill active" data-f>
+            <img src="/assets/img/homei.webp" alt="">
+            <span>HOME</span>
+          </button>
+          <button type="button" id="navAccountBtn" class="nav-pill" data-f>
+            <img src="/assets/img/av1.webp" alt="">
+            <span>MI CUENTA</span>
+          </button>
+          <button type="button" id="navMandosBtn" class="nav-pill" data-f>
+            <img src="/assets/img/mandos.svg" alt="">
+            <span>MANDOS</span>
+            <span id="padsGreenDot" class="pill-dot hidden"></span>
+          </button>
+          <button type="button" id="navPremiumBtn" class="nav-pill" data-f>
+            <img src="/assets/img/premium.svg" alt="">
+            <span>PREMIUM</span>
+          </button>
+          <button type="button" id="navContactBtn" class="nav-pill" data-f>
+            <img src="/assets/img/agenda.webp" alt="">
+            <span>CONTACTO</span>
+          </button>
+        </nav>
+
+        <div class="top-right">
+          <button type="button" id="supabaseStatusBadge" class="games-counter-pill" data-f title="Recargar catálogo Supabase">
+            <span class="gc-icon-box">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M7.97 16L5 19c-.66.66-1.74.66-2.4 0-.49-.49-.66-1.22-.43-1.88L3.9 10.6C4.48 8.46 6.42 7 8.63 7h6.74c2.21 0 4.15 1.46 4.73 3.6l1.73 6.52c.23.66.06 1.39-.43 1.88-.66.66-1.74.66-2.4 0L16.03 16H7.97zM9 10H7v2h2v2h2v-2h2v-2h-2V8H9v2zm7.5 1.5a1 1 0 100-2 1 1 0 000 2zm2 2a1 1 0 100-2 1 1 0 000 2z"/>
+              </svg>
+            </span>
+            <span id="totalGamesCount" class="gc-num">…</span>
+            <span id="totalGamesLabel" class="gc-lbl">JUEGOS</span>
+            <span id="supabaseDot" class="gc-dot loading"></span>
+          </button>
+
+          <button type="button" id="cfgGearBtn" class="gear-btn" data-f aria-label="Personalizar Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Hero 3 columnas (.hero) -->
+      <div class="hero-grid">
+        <!-- Columna izquierda: Seguir jugando (.poke.seguir) -->
+        <article class="card-seguir anim-left">
+          <div class="sg-head">
+            <div class="sg-title-pill">
+              <span class="sg-play-ico">▶</span>
+              <span>Seguir jugando</span>
+            </div>
+            <span class="sg-badge">Recientes</span>
+          </div>
+
+          <div id="recentGamesList" class="sg-list"></div>
+
+          <div class="sg-foot">
+            <button type="button" id="libraryBtn" class="sg-library-btn" data-f>Ver mi biblioteca</button>
+          </div>
+        </article>
+
+        <!-- Columna central: Reloj / Saludo / Avatar (.me) -->
+        <div class="me-col">
+          <div id="clockText" class="me-clock">--:--</div>
+          <div id="greetingText" class="me-greet">¡Buenos días!</div>
+          <h1 class="me-welcome">Te damos la bienvenida</h1>
+
+          <div class="me-avatar-ring">
+            <img id="heroAvatarImg" src="/assets/i2/a_mario.webp" alt="Avatar">
+          </div>
+
+          <div id="heroUsername" class="me-name">Insert Coins TV</div>
+          <div id="heroSub" class="me-sub">Edición Smart TV · Nivel 42</div>
+
+          <button type="button" id="heroAccountBtn" class="me-cta" data-f>Cambiar Cuenta o PIN</button>
+        </div>
+
+        <!-- Columna derecha: Retos (.plaza.retos) -->
+        <article class="card-retos anim-right">
+          <div class="rt-head">
+            <div class="rt-ico-box">🏆</div>
+            <span class="rt-head-title">Retos</span>
+            <span class="rt-star-deco">★</span>
+            <span class="rt-active-pill">
+              <span class="rt-active-dot"></span>
+              <span>7 activos</span>
+            </span>
+          </div>
+
+          <div class="rt-stage">
+            <div class="rt-tabs-row">
+              <div class="rt-tabs">
+                <button type="button" id="retosTabGlobal" class="rt-tab active" data-f>Global</button>
+                <button type="button" id="retosTabAmigos" class="rt-tab" data-f>Amigos</button>
+              </div>
+              <div class="rt-rank">
+                <span id="retosRankLabel">Tu puesto</span>
+                <span id="retosRankNum" class="rt-rank-pill">#12</span>
+              </div>
+            </div>
+
+            <div id="retosList" class="rt-rows"></div>
+          </div>
+
+          <div class="rt-foot">
+            <button type="button" id="retosBtn" class="rt-btn-orange" data-f>🏆 RETOS</button>
+            <button type="button" id="online2PBtn" class="rt-btn-red" data-f>
+              <span class="rt-dot-y"></span>
+              <span>MANDOS QR</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Carrusel inferior de consolas (.cons) -->
+      <div class="cons-bar">
+        <button type="button" id="carouselPrevBtn" class="cons-arrow" data-f aria-label="Consola anterior">‹</button>
+        <div id="consoleCarousel" class="cons-track"></div>
+        <button type="button" id="carouselNextBtn" class="cons-arrow" data-f aria-label="Siguiente consola">›</button>
+      </div>
+
+      <!-- Barra de ayuda mando TV (.hint) -->
+      <div class="hint-bar">
+        <div class="hint-chip"><span>◀ ▲ ▼ ▶</span> Mover</div>
+        <div class="hint-chip"><span>A / OK</span> Seleccionar</div>
+        <div class="hint-chip"><span>B / Esc</span> Atrás</div>
+      </div>
+    </section>
+
+    <!-- VISTA HUB DE CONSOLA -->
+    <section id="consoleView" class="console-view hidden">
+      <div id="consoleBgLayer" class="cp-bg"></div>
+
+      <div id="consoleScroll" class="cp-scroll">
+        <!-- Hero consola -->
+        <div class="cp-hero">
+          <div id="hubWatermark" class="cp-wm">SNES</div>
+          <img id="hubCharImg" class="cp-char" src="" alt="" onerror="this.style.display='none'">
+
+          <div class="cp-info">
+            <div class="cp-tags">
+              <div class="cp-icon-chip">
+                <img id="hubConsoleIcon" src="/assets/img/snes.webp" alt="">
+              </div>
+              <span id="hubMakerChip" class="cp-maker-chip">NINTENDO · 1990</span>
+              <span id="hubPlayModeChip" class="cp-mode-chip web">▶ JUGABLE EN NAVEGADOR</span>
+            </div>
+            <h1 id="hubTitle" class="cp-title">Super Nintendo</h1>
+            <p id="hubTagline" class="cp-tagline">Los 16 bits de Nintendo</p>
+          </div>
+        </div>
+
+        <!-- TOP 4 + Destacado -->
+        <div id="hubTopSection" class="cp-top">
+          <div class="cp-top-list">
+            <div id="hubTopListHeading" class="cp-top-head">TOP 4 · SNES</div>
+            <div id="hubTopListRows" class="cp-top-rows"></div>
+          </div>
+
+          <button type="button" id="hubFeatCard" class="cp-feat" data-f>
+            <img id="hubFeatBlur" class="cp-feat-blur" src="" alt="">
+            <img id="hubFeatShot" class="cp-feat-shot" src="" alt="" onerror="this.style.display='none'">
+            <div class="cp-feat-scrim"></div>
+            <div class="cp-feat-inner">
+              <div class="cp-feat-pills">
+                <span id="hubFeatRankPill" class="cp-pill-dark">#1 EN SNES</span>
+                <span id="hubFeatGenrePill" class="cp-pill-accent">PLATAFORMAS</span>
+              </div>
+              <div class="cp-feat-bottom">
+                <h2 id="hubFeatTitle">Super Mario World</h2>
+                <div id="hubFeatSub" class="cp-feat-sub">1990 · Nintendo</div>
+                <p id="hubFeatSynopsis" class="cp-feat-syn"></p>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- TOP BIBLIOTECA (1..4 con números grandes con trazo) -->
+        <div id="hubTopLibSection" class="cp-lib">
+          <div class="cp-sec-head">
+            <span class="cp-sec-pill">TOP</span>
+            <span class="cp-sec-title">BIBLIOTECA</span>
+            <span id="hubLibSub" class="cp-sec-sub">Super Nintendo</span>
+          </div>
+          <div id="hubTopLibGrid" class="cp-lib-grid"></div>
+        </div>
+
+        <!-- TODOS LOS JUEGOS · SUPABASE -->
+        <div class="cp-lib cp-all">
+          <div class="cp-all-header-row">
+            <div class="cp-sec-head">
+              <span class="cp-sec-pill">TODOS</span>
+              <span class="cp-sec-title">LOS JUEGOS</span>
+              <span id="hubGamesCount" class="cp-sec-sub">Cargando…</span>
+            </div>
+
+            <div class="cp-filter-bar">
+              <button type="button" class="cp-filter-chip active" data-console-filter="all" data-f>Todos</button>
+              <button type="button" class="cp-filter-chip" data-console-filter="playable" data-f>▶ Jugables Web</button>
+              <input id="consoleSearchInput" type="search" class="cp-search-input" placeholder="Buscar juego…" autocomplete="off">
+            </div>
+          </div>
+
+          <div id="hubGamesGrid" class="cp-all-grid"></div>
+        </div>
+      </div>
+
+      <!-- Rail lateral derecho (.cp-rail) -->
+      <aside id="consoleRail" class="cp-rail" aria-label="Cambiar consola"></aside>
+
+      <!-- Cortina breve de carga (.cp-load) -->
+      <div id="consoleLoader" class="cp-load hidden">
+        <div class="cp-load-box">
+          <img id="loaderIcon" src="/assets/img/snes.webp" alt="">
+        </div>
+        <h2 id="loaderTitle">Super Nintendo</h2>
+        <div class="cp-load-track">
+          <div id="loaderBarFill" class="cp-load-fill"></div>
+        </div>
+        <p>CARGANDO EMULADOR…</p>
+      </div>
+    </section>
+
+    <!-- VISTA RETOS -->
+    <section id="challengesView" class="challenges-view hidden">
+      <div class="ch-scroll">
+        <header class="ch-topbar">
+          <div class="ch-top-left">
+            <button type="button" id="challengesBackBtn" class="ch-back-btn" data-f>← VOLVER</button>
+            <div>
+              <h1 class="ch-title">CENTRO DE RETOS · INSERT COINS</h1>
+              <p class="ch-sub">Desafíos arcade con reglas locas y puntuación oficial</p>
+            </div>
+          </div>
+          <div class="ch-record-pill">
+            <span>🏆 RÉCORD SMB3: WEB TV ACTIVO</span>
+          </div>
+        </header>
+
+        <!-- Banner destacado Super Mario Bros. 3 -->
+        <div class="ch-hero-banner">
+          <img class="ch-hero-bg" src="/assets/res/sabotage_hero_bg.jpg" alt="">
+          <div class="ch-hero-scrim"></div>
+          <div class="ch-hero-content">
+            <div class="ch-hero-cover">
+              <img id="smb3ChallengeCover" src="/assets/res/cover_super_mario_world.png" alt="Super Mario Bros. 3">
+              <span class="ch-cover-tag">NES · ACTIVO</span>
+            </div>
+            <div class="ch-hero-meta">
+              <div class="ch-hero-badges">
+                <span class="ch-gold-pill">⚡ RETO DESTACADO · CROWD CONTROL</span>
+                <span class="ch-game-name">SUPER MARIO BROS. 3</span>
+              </div>
+              <h2>MODO SABOTAJES EN DIRECTO</h2>
+              <p>Pon a prueba tus reflejos jugando Super Mario Bros. 3 directamente desde el navegador de tu Smart TV con tu móvil conectado como mando inalámbrico QR.</p>
+              <div class="ch-chaos-tags">
+                <span style="border-color:#EF4444;color:#FCA5A5">🙃 Invertida 5s</span>
+                <span style="border-color:#F59E0B;color:#FDE68A">🔦 Apagón Linterna</span>
+                <span style="border-color:#EC4899;color:#F9A8D4">🎉 Confeti &amp; Emojis</span>
+                <span style="border-color:#94A3B8;color:#E2E8F0">📺 Blanco/Negro CRT</span>
+                <span style="border-color:#F97316;color:#FDBA74">🌋 Terremoto</span>
+                <span style="border-color:#A855F7;color:#D8B4FE">🪞 Espejo Loco</span>
+              </div>
+              <div class="ch-hero-cta-row">
+                <button type="button" id="playSmb3ChallengeBtn" class="ch-play-btn" data-f>▶ ¡JUGAR SUPER MARIO BROS. 3!</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="ch-sec-heading">⚡ PRÓXIMOS RETOS DE LA TEMPORADA <span class="ch-sec-pill">4 DESAFÍOS EN DESARROLLO</span></h3>
+        <div id="upcomingChallengesGrid" class="ch-upcoming-grid"></div>
+
+        <h3 class="ch-sec-heading">🌍 RETOS GLOBALES Y DE AMIGOS</h3>
+        <div class="ch-dual-grid">
+          <div>
+            <h4 class="ch-sub-heading">Global</h4>
+            <div id="globalChallengesGrid" class="ch-list-col"></div>
+          </div>
+          <div>
+            <h4 class="ch-sub-heading">Amigos</h4>
+            <div id="friendsChallengesGrid" class="ch-list-col"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========== DRAWER DERECHO DE PERSONALIZACIÓN (.drawer) ========== -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="Personaliza tu Home">
+    <h2>Personaliza tu Home</h2>
+
+    <div class="dr-group">
+      <div class="dr-label">Tema</div>
+      <div class="dr-row">
+        <button type="button" id="toggleDarkBtn" class="dr-pill" data-f>Oscuro</button>
+        <button type="button" id="toggleLightBtn" class="dr-pill" data-f>Claro</button>
+      </div>
+    </div>
+
+    <div class="dr-group">
+      <div class="dr-label">Color del Home</div>
+      <div class="dr-row">
+        <button type="button" class="dr-swatch" data-f data-pal="0" style="background:linear-gradient(135deg,#1F8BFF,#FF3B30)" aria-label="Azul y rojo"></button>
+        <button type="button" class="dr-swatch" data-f data-pal="1" style="background:linear-gradient(135deg,#7AC943,#2E8A27)" aria-label="Verde"></button>
+        <button type="button" class="dr-swatch" data-f data-pal="2" style="background:linear-gradient(135deg,#A855F7,#EC4899)" aria-label="Púrpura y rosa"></button>
+        <button type="button" class="dr-swatch" data-f data-pal="3" style="background:linear-gradient(135deg,#FFB300,#FF5722)" aria-label="Ámbar y naranja"></button>
+      </div>
+    </div>
+
+    <div class="dr-group">
+      <div class="dr-label">Efectos</div>
+      <div class="dr-row">
+        <button type="button" id="brightPlusBtn" class="dr-pill" data-f>Brillo +</button>
+        <button type="button" id="brightMinusBtn" class="dr-pill" data-f>Brillo −</button>
+      </div>
+    </div>
+
+    <button type="button" id="closeDrawerBtn" class="dr-close-btn" data-f>Cerrar</button>
+  </aside>
+
+  <!-- ========== MODAL MI CUENTA ========== -->
+  <div id="accountModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Mi Cuenta">
+    <div class="tv-modal-card">
+      <h2>MI CUENTA · WEB TV</h2>
+      <p class="tv-modal-sub">Sesión protegida por clave exclusiva Smart TV</p>
+
+      <div class="acc-box">
+        <img id="accAvatarImg" src="/assets/i2/a_mario.webp" alt="">
+        <div>
+          <strong id="accName">Insert Coins TV</strong>
+          <p id="accUniverse">Universo Mario · Acceso concedido</p>
+        </div>
+      </div>
+
+      <div class="tv-modal-actions">
+        <button type="button" id="changeUniverseBtn" class="tv-btn-accent" data-f>Cambiar Universo</button>
+        <button type="button" id="lockSessionBtn" class="tv-btn-dark" data-f>Bloquear / Clave</button>
+        <button type="button" class="tv-btn-dark" data-close="accountModal" data-f>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL INFO (PREMIUM / CONTACTO) ========== -->
+  <div id="infoModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="tv-modal-card info-modal-card">
+      <img id="infoModalIcon" class="info-modal-ico" src="/assets/img/premium.svg" alt="">
+      <h2 id="infoModalTitle">INSERT COINS PREMIUM</h2>
+      <p id="infoModalBody" class="tv-modal-body"></p>
+      <button type="button" id="infoModalCloseBtn" class="tv-btn-accent" data-close="infoModal" data-f>Cerrar</button>
+    </div>
+  </div>
+
+  <!-- ========== MODAL CONECTAR MANDOS (QR + SUPABASE REALTIME) ========== -->
+  <div id="padsModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Conectar mandos móviles">
+    <div class="tv-modal-card pads-modal-card">
+      <div class="pads-head">
+        <div>
+          <h2>📱 Conectar Mandos Móviles</h2>
+          <p class="tv-modal-sub">Escanea el código QR con la cámara de tu móvil para usarlo como mando inalámbrico en la tele.</p>
+        </div>
+        <button type="button" class="tv-close-x" data-close="padsModal" data-f aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="pads-body">
+        <div class="qr-box">
+          <div id="qrSvgWrap" class="qr-svg"></div>
+          <div class="room-code-pill">
+            <span>CÓDIGO DE SALA</span>
+            <strong id="roomCodeLabel">------</strong>
+          </div>
+          <button type="button" id="regenRoomBtn" class="tv-btn-dark small" data-f>↻ Nuevo código</button>
+        </div>
+
+        <div class="pads-info">
+          <div class="rt-status-box">
+            <span id="rtDot" class="rt-dot"></span>
+            <span id="rtStatusLabel">Conectando a Supabase Realtime…</span>
+          </div>
+
+          <div class="pad-url-box">
+            <label for="padUrlInput">Enlace directo para el móvil:</label>
+            <div class="url-copy-row">
+              <input id="padUrlInput" type="text" readonly>
+              <button type="button" id="copyPadUrlBtn" class="tv-btn-accent small" data-f>Copiar</button>
+            </div>
+          </div>
+
+          <div class="connected-players">
+            <h4>Jugadores conectados (máx. 4)</h4>
+            <div id="playersList" class="players-slots"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL CONSOLA EXCLUSIVA ANDROID TV APK ========== -->
+  <div id="apkModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="tv-modal-card info-modal-card">
+      <img class="info-modal-ico" src="/assets/img/all.webp" alt="">
+      <h2>CONSOLA EXCLUSIVA ANDROID TV</h2>
+      <p id="apkModalText" class="tv-modal-body"></p>
+      <button type="button" id="apkModalCloseBtn" class="tv-btn-accent" data-close="apkModal" data-f>Entendido</button>
+    </div>
+  </div>
+
+  <!-- ========== OVERLAY ANIMADO DE LANZAMIENTO (.lc) ========== -->
+  <div id="launchOverlay" class="launch-overlay hidden" role="dialog" aria-modal="true" aria-label="Iniciando juego">
+    <div id="lcAura" class="lc-bg"></div>
+    <div id="lcRays" class="lc-rays"></div>
+    <div class="lc-rings">
+      <div class="lc-ring r1"></div>
+      <div class="lc-ring r2"></div>
+    </div>
+
+    <div class="lc-stage">
+      <div id="lcCoverWrap" class="lc-cover-wrap">
+        <div id="lcCoverFallback" class="lc-cover-fallback"></div>
+        <img id="lcCoverImg" src="" alt="" onerror="this.style.display='none'">
+        <div class="lc-shine"></div>
+      </div>
+
+      <div class="lc-info">
+        <div class="lc-emu-pill">
+          <span class="lc-emu-ico"><img id="lcEmuIcon" src="/assets/img/nes.webp" alt=""></span>
+          <span id="lcEmuName">NINTENDO NES</span>
+        </div>
+        <h2 id="lcGameTitle" class="lc-title">Super Mario Bros. 3</h2>
+
+        <div id="lcBarWrap" class="lc-bar-wrap">
+          <div class="lc-bar-track"><div id="lcBarFill" class="lc-bar-fill"></div></div>
+          <p id="lcStatusText" class="lc-status">Iniciando emulador…</p>
+        </div>
+
+        <div id="lcErrorBox" class="lc-err-box hidden">
+          <p id="lcErrorText"></p>
+          <div class="lc-err-actions">
+            <button type="button" id="lcRetryBtn" class="tv-btn-accent" data-f>Reintentar</button>
+            <button type="button" id="lcCancelBtn" class="tv-btn-dark" data-f>Volver</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/qr.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
