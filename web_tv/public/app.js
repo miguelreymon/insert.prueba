@@ -904,9 +904,12 @@
     $('#challengesView')?.classList.toggle('hidden', viewName !== 'challenges');
     $('#navHomeBtn')?.classList.toggle('active', viewName === 'home');
 
-    if (viewName !== 'console' && topFeatTimer) {
-      clearInterval(topFeatTimer);
-      topFeatTimer = null;
+    if (viewName !== 'console') {
+      hubImgQueueToken++;
+      if (topFeatTimer) {
+        clearInterval(topFeatTimer);
+        topFeatTimer = null;
+      }
     }
     if (viewName === 'challenges') {
       renderChallengesScreen();
@@ -1090,6 +1093,105 @@
     }
   }
 
+  const coverPreloadCache = new Map(); // url -> 'ok' | 'err'
+  let hubImgQueueToken = 0;
+
+  function preloadCoverUrl(url) {
+    if (!url) return Promise.resolve('err');
+    const cached = coverPreloadCache.get(url);
+    if (cached) return Promise.resolve(cached);
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        coverPreloadCache.set(url, 'ok');
+        resolve('ok');
+      };
+      img.onerror = () => {
+        coverPreloadCache.set(url, 'err');
+        resolve('err');
+      };
+      img.src = url;
+    });
+  }
+
+  async function runOrderedCoverQueue(consoleKey, fullList, token) {
+    // 1) Wait for TOP BIBLIOTECA & TOP hero images to get first priority on network
+    const priorityImgs = [
+      $('#hubConsoleIcon'),
+      $('#hubCharImg'),
+      $('#hubFeatShot'),
+      ...$$('#hubTopListRows img'),
+      ...$$('#hubTopLibGrid img')
+    ].filter((el) => el && el.getAttribute('src') && !el.complete);
+
+    if (priorityImgs.length > 0) {
+      await Promise.race([
+        Promise.all(priorityImgs.map((el) => new Promise((res) => {
+          el.addEventListener('load', res, { once: true });
+          el.addEventListener('error', res, { once: true });
+        }))),
+        new Promise((res) => setTimeout(res, 220))
+      ]);
+    }
+    if (token !== hubImgQueueToken || !state.authenticated || state.activeView !== 'console' || state.currentConsoleKey !== consoleKey) {
+      return;
+    }
+
+    // Also silently warm TOP 4 shots in order so switching featured games feels instant
+    for (const tg of (state.topFeatGames || [])) {
+      if (token !== hubImgQueueToken) return;
+      const u = resolveAssetUrl(tg.h_asset || tg.h || tg.i_asset || tg.i || '');
+      if (u && !coverPreloadCache.has(u)) preloadCoverUrl(u);
+    }
+
+    // 2) Sequentially load rendered grid cards in strict top-to-bottom DOM order (3 concurrent workers)
+    const pendingImgs = $$('#hubGamesGrid img[data-cover-src]');
+    let nextIdx = 0;
+    const workerCount = 3;
+
+    async function hydrateWorker() {
+      while (nextIdx < pendingImgs.length) {
+        if (token !== hubImgQueueToken || !state.authenticated || state.activeView !== 'console') return;
+        const imgEl = pendingImgs[nextIdx++];
+        if (!imgEl || !imgEl.isConnected) continue;
+        const url = imgEl.getAttribute('data-cover-src');
+        if (!url) continue;
+        const status = await preloadCoverUrl(url);
+        if (token !== hubImgQueueToken || !imgEl.isConnected) return;
+        if (status === 'ok') {
+          imgEl.src = url;
+          imgEl.classList.add('loaded');
+          imgEl.removeAttribute('data-cover-src');
+        } else {
+          imgEl.remove();
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: workerCount }, () => hydrateWorker()));
+    if (token !== hubImgQueueToken || !state.authenticated || state.activeView !== 'console' || state.currentConsoleKey !== consoleKey) {
+      return;
+    }
+
+    // 3) Background-warm upcoming covers below the current page limit in strict order
+    const upcomingUrls = fullList
+      .slice(state.visibleLimit, state.visibleLimit + 96)
+      .map((g) => g.coverUrl)
+      .filter((u) => u && !coverPreloadCache.has(u));
+
+    let upIdx = 0;
+    async function warmupWorker() {
+      while (upIdx < upcomingUrls.length) {
+        if (token !== hubImgQueueToken || !state.authenticated || state.activeView !== 'console') return;
+        const url = upcomingUrls[upIdx++];
+        await preloadCoverUrl(url);
+      }
+    }
+
+    await Promise.all([warmupWorker(), warmupWorker()]);
+  }
+
   function renderTopLibrary(consoleKey) {
     const sec = $('#hubTopLibSection');
     const grid = $('#hubTopLibGrid');
@@ -1108,12 +1210,13 @@
       const cov = resolveAssetUrl(tg.i_asset || tg.i || '');
       const match = findSupabaseGameMatch(tg.t, consoleKey);
       const isWeb = Boolean(match && match.webPlayable);
+      const cachedOk = cov && coverPreloadCache.get(cov) === 'ok';
       return `
         <div class="cp-lib-item ${isNes ? 'nes-tall' : ''}">
           <div class="cp-lib-num">${idx + 1}</div>
           <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-lib-idx="${idx}">
             <div class="poster-fallback">${escapeHtml(tg.t)}</div>
-            ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" loading="lazy" onerror="this.remove()">` : ''}
+            ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" fetchpriority="high" decoding="async" class="${cachedOk ? 'loaded' : ''}" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
             <div class="poster-scrim"></div>
             <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ WEB' : '📺 APK'}</span>
             ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : ''}
@@ -1132,6 +1235,8 @@
     const grid = $('#hubGamesGrid');
     const countEl = $('#hubGamesCount');
     if (!grid || !countEl) return;
+
+    const token = ++hubImgQueueToken;
 
     const allConsoleGames = state.games.filter((g) => g.consoleKey === consoleKey);
     const q = state.consoleSearchQuery.trim().toLowerCase();
@@ -1167,16 +1272,26 @@
     const shown = list.slice(0, state.visibleLimit);
     const remaining = list.length - shown.length;
 
-    grid.innerHTML = shown.map((g, idx) => `
-      <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-game-id="${escapeHtml(g.id)}" data-game-idx="${idx}">
-        <div class="poster-fallback">${escapeHtml(g.title)}</div>
-        ${g.coverUrl ? `<img src="${escapeHtml(g.coverUrl)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
-        <div class="poster-scrim"></div>
-        <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ WEB' : '📺 APK'}</span>
-        ${g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : ''}
-        <div class="poster-title">${escapeHtml(g.title)}</div>
-      </button>
-    `).join('') + (remaining > 0
+    grid.innerHTML = shown.map((g, idx) => {
+      const cov = g.coverUrl;
+      const cacheStatus = cov ? coverPreloadCache.get(cov) : 'err';
+      let imgTag = '';
+      if (cov && cacheStatus === 'ok') {
+        imgTag = `<img src="${escapeHtml(cov)}" alt="${escapeHtml(g.title)}" decoding="async" class="loaded" onerror="this.remove()">`;
+      } else if (cov && cacheStatus !== 'err') {
+        imgTag = `<img data-cover-src="${escapeHtml(cov)}" alt="${escapeHtml(g.title)}" decoding="async">`;
+      }
+      return `
+        <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-game-id="${escapeHtml(g.id)}" data-game-idx="${idx}">
+          <div class="poster-fallback">${escapeHtml(g.title)}</div>
+          ${imgTag}
+          <div class="poster-scrim"></div>
+          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ WEB' : '📺 APK'}</span>
+          ${g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : ''}
+          <div class="poster-title">${escapeHtml(g.title)}</div>
+        </button>
+      `;
+    }).join('') + (remaining > 0
       ? `<div class="load-more-wrap"><button type="button" class="tv-btn-accent load-more-btn" data-f>Mostrar más juegos (${remaining} restantes)</button></div>`
       : '');
 
@@ -1199,6 +1314,8 @@
         renderConsoleGamesGrid(consoleKey);
       };
     }
+
+    runOrderedCoverQueue(consoleKey, list, token);
   }
 
   function openConsoleHub(consoleKey) {
@@ -1460,6 +1577,7 @@
   }
 
   function stopAutoTimers() {
+    hubImgQueueToken++;
     if (retosAutoTimer) { clearInterval(retosAutoTimer); retosAutoTimer = null; }
     if (topFeatTimer) { clearInterval(topFeatTimer); topFeatTimer = null; }
     if (loaderTimer) { clearTimeout(loaderTimer); loaderTimer = null; }

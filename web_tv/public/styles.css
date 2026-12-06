@@ -1914,8 +1914,7 @@ body.theme-light .cp-search-input {
 }
 
 .cp-all-grid .poster-card {
-  content-visibility: auto;
-  contain-intrinsic-size: calc(256 * var(--u)) calc(344 * var(--u));
+  contain: layout style;
 }
 
 .poster-card.nes-tall {
@@ -1943,6 +1942,12 @@ body.theme-light .cp-search-input {
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.poster-card img.loaded {
+  opacity: 1;
 }
 
 .poster-scrim {
