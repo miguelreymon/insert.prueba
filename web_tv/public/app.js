@@ -171,14 +171,14 @@
   ];
 
   const GLOBAL_CHALLENGES = [
-    { imgKey: 'mario', title: 'Any% · Mundo 1', kind: 'Speedrun', color: '#E52521', meta: '2:14 · Nico', big: '2d 4h', small: '1.284 jugadores' },
+    { imgKey: 'mario', title: 'Super Mario Bros. 3', kind: 'Sabotaje', color: '#C9552B', meta: 'Efectos en vivo · NES', big: 'En vivo', small: '194 jugadores' },
     { imgKey: 'kirby', title: 'Aguanta 10 oleadas', kind: 'Survival', color: '#D6338A', meta: 'Mejor 9 · Lucía', big: '5d', small: '612 jugadores' },
     { imgKey: 'sonic', title: 'Green Hill · Zona 1', kind: 'Time attack', color: '#1F7BE0', meta: '0:41 · Dani', big: '12h', small: '894 jugadores' }
   ];
 
   const FRIENDS_CHALLENGES = [
     { imgKey: 'zelda', title: 'Boss Rush sin daño', kind: '1 vs 1', color: '#2E8A27', meta: 'Dani te ha retado', big: 'Aceptar', small: 'termina en 3d' },
-    { imgKey: 'dk', title: 'Barriles · puntos', kind: 'Arcade', color: '#C9552B', meta: 'Tú 12k · Lucía 16k', big: '−3.500', small: 'para superarla' },
+    { imgKey: 'fox', title: 'Any% · Mundo 1', kind: 'Speedrun', color: '#E52521', meta: '2:14 · Nico', big: '2d 4h', small: '1.284 jugadores' },
     { imgKey: 'metroid', title: 'Tallon IV · 100%', kind: 'Speedrun', color: '#E8501A', meta: 'Tú 19:40 · Nico 18:02', big: '+1:38', small: 'de diferencia' }
   ];
 
@@ -281,6 +281,7 @@
   };
 
   const RETOS_ICONS = {
+    sab: '<path d="M50 14 88 82H12z"/><path d="M50 38v22"/><circle cx="50" cy="71" r="3.5" fill="currentColor" stroke="none"/>',
     bolt: '<path d="M58 8 24 54h24l-6 38 34-48H52z"/>',
     clock: '<circle cx="50" cy="58" r="33"/><path d="M40 12h20M50 12v13M50 58V38"/>',
     target: '<circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="25"/><circle cx="50" cy="50" r="9" fill="currentColor"/>',
@@ -293,30 +294,30 @@
 
   const RETOS_MODES = [
     {
-      id: 'spd',
-      n: 'Speedrun',
-      cnt: 145,
-      c: '#e52521',
-      c2: '#ff6a4d',
-      ic: 'bolt',
+      id: 'sab',
+      n: 'Sabotaje',
+      cnt: 180,
+      c: '#c9552b',
+      c2: '#ff9a5a',
+      ic: 'sab',
       av: 'mario',
       lvl: 3,
-      concept: 'Llega el primero.',
-      d: 'Completa el objetivo del juego en el menor tiempo posible.',
-      mide: 'Tiempo',
-      gana: 'Mejor marca',
+      concept: 'Sabotajes en directo.',
+      d: 'Juega a Super Mario Bros. 3 mientras la tele lanza sabotajes sorpresa cada pocos segundos.',
+      mide: 'Sabotajes',
+      gana: 'Superar el nivel',
       rules: [
-        'El cronómetro arranca al pulsar el primer botón.',
-        'Cada juego tiene su objetivo y su categoría.',
-        'Cuenta tu mejor marca.'
+        'Juega con Super Mario Bros. 3 en modo sabotajes en vivo.',
+        'Invertida, linterna oscura, espejo, terremoto y blanco/negro CRT.',
+        'Llega a la meta del nivel para sumar rango y puntos.'
       ],
       g: [
-        ['n64', 'Super Mario 64'],
-        ['nes', 'Super Mario Bros.'],
-        ['n64', 'Ocarina of Time'],
-        ['genesis', 'Sonic the Hedgehog'],
-        ['psx', 'Crash Bandicoot'],
-        ['snes', 'Super Metroid']
+        ['nes', 'Super Mario Bros. 3'],
+        ['snes', 'Super Mario World'],
+        ['snes', 'Donkey Kong Country'],
+        ['genesis', 'Gunstar Heroes'],
+        ['nes', 'Metroid'],
+        ['gbc', 'Pokémon Cristal']
       ]
     },
     {
@@ -347,30 +348,30 @@
       ]
     },
     {
-      id: 'arc',
-      n: 'Arcade',
-      cnt: 180,
-      c: '#c9552b',
-      c2: '#ff9a5a',
-      ic: 'target',
-      av: 'dk',
-      lvl: 2,
-      concept: 'Puntos a lo grande.',
-      d: 'Consigue la puntuación más alta posible en una sola partida.',
-      mide: 'Puntos',
-      gana: 'Récord',
+      id: 'spd',
+      n: 'Speedrun',
+      cnt: 145,
+      c: '#e52521',
+      c2: '#ff6a4d',
+      ic: 'bolt',
+      av: 'fox',
+      lvl: 3,
+      concept: 'Llega el primero.',
+      d: 'Completa el objetivo del juego en el menor tiempo posible.',
+      mide: 'Tiempo',
+      gana: 'Mejor marca',
       rules: [
-        'Una partida, sin pausas.',
-        'Los combos multiplican tus puntos.',
-        'El ranking se renueva cada semana.'
+        'El cronómetro arranca al pulsar el primer botón.',
+        'Cada juego tiene su objetivo y su categoría.',
+        'Cuenta tu mejor marca.'
       ],
       g: [
-        ['snes', 'Donkey Kong Country'],
-        ['nes', 'Super Mario Bros. 3'],
-        ['genesis', 'Gunstar Heroes'],
-        ['ds', 'New Super Mario Bros'],
-        ['nes', 'Metroid'],
-        ['gbc', 'Pokémon Cristal']
+        ['n64', 'Super Mario 64'],
+        ['nes', 'Super Mario Bros.'],
+        ['n64', 'Ocarina of Time'],
+        ['genesis', 'Sonic the Hedgehog'],
+        ['psx', 'Crash Bandicoot'],
+        ['snes', 'Super Metroid']
       ]
     },
     {
@@ -457,15 +458,15 @@
   ];
 
   const RETOS_ACTIVE = [
-    { n: 'Any% · Mundo 1', m: 'spd', c: 'n64', gt: 'Super Mario 64', meta: 'Mejor 14:48 · Nico', left: '2d 4h', p: 86 },
+    { n: 'Super Mario Bros. 3 · Sabotajes', m: 'sab', c: 'nes', gt: 'Super Mario Bros. 3', meta: 'Efectos en directo · Modo Demo', left: 'En vivo', p: 194 },
     { n: 'Sonic · Green Hill', m: 'ta', c: 'genesis', gt: 'Sonic the Hedgehog', meta: 'Mejor 0:24 · Dani', left: '12h', p: 23 },
-    { n: 'Barriles · récord', m: 'arc', c: 'snes', gt: 'Donkey Kong Country', meta: 'Mejor 16k · Lucía', left: '3d', p: 142 },
+    { n: 'Any% · Mundo 1', m: 'spd', c: 'n64', gt: 'Super Mario 64', meta: 'Mejor 14:48 · Nico', left: '2d 4h', p: 86 },
     { n: 'Aguanta 10 oleadas', m: 'sur', c: 'gc', gt: 'Metroid Prime', meta: 'Mejor 9 · Lucía', left: '5d', p: 38 },
     { n: 'Boss Rush sin daño', m: 'boss', c: 'ps2', gt: 'Shadow of the Colossus', meta: 'Mejor 2 golpes · Ana', left: '4d', p: 61 },
     { n: 'Duelo de Smash', m: 'duel', c: 'gc', gt: 'Super Smash Bros. Melee', meta: 'Dani te ha retado', left: '3d', p: 2 },
     { n: 'Mundo 1-1 en directo', m: 'spd', c: 'nes', gt: 'Super Mario Bros.', meta: 'Mejor 0:19 · Rex', left: '1d 6h', p: 174 },
     { n: 'Tres copas seguidas', m: 'ta', c: 'n64', gt: 'Mario Kart 64', meta: 'Mejor 4:12 · Luna', left: '2d', p: 118 },
-    { n: 'Combo máximo', m: 'arc', c: 'genesis', gt: 'Gunstar Heroes', meta: 'Mejor 98k · Kirby', left: '6d', p: 47 },
+    { n: 'Combo máximo · Sabotaje', m: 'sab', c: 'genesis', gt: 'Gunstar Heroes', meta: 'Mejor 98k · Kirby', left: '6d', p: 47 },
     { n: 'Un solo tanque', m: 'sur', c: 'psvita', gt: 'Killzone Mercenary', meta: 'Mejor 7 · Maya', left: '5d', p: 29 },
     { n: 'Cinco jefes seguidos', m: 'boss', c: 'ps4', gt: 'Bloodborne', meta: 'Mejor 4 · Nico', left: '7d', p: 53 },
     { n: 'Reta a tu mejor amigo', m: 'duel', c: 'wii', gt: 'Mario Kart Wii', meta: 'Tú 1:52 · Dani 1:49', left: '2d', p: 2 }
@@ -1473,6 +1474,7 @@
   // ==================== VIEWS & CONSOLE HUB ====================
   function showView(viewName) {
     state.activeView = viewName;
+    $('#mainShell')?.setAttribute('data-view', viewName);
     $('#homeView')?.classList.toggle('hidden', viewName !== 'home');
     $('#consoleView')?.classList.toggle('hidden', viewName !== 'console');
     $('#challengesView')?.classList.toggle('hidden', viewName !== 'challenges');
@@ -2830,7 +2832,15 @@
   }
 
   function getFocusableInScope(scope = getActiveScope()) {
-    return Array.from(scope.querySelectorAll('[data-f]')).filter(isVisible);
+    const items = [];
+    if (scope.id === 'homeView' || scope.id === 'consoleView' || scope.id === 'challengesView') {
+      const topBar = $('#mainTopBar');
+      if (topBar && isVisible(topBar)) {
+        items.push(...Array.from(topBar.querySelectorAll('[data-f]')).filter(isVisible));
+      }
+    }
+    items.push(...Array.from(scope.querySelectorAll('[data-f]')).filter(isVisible));
+    return items;
   }
 
   function setFocused(el, skipScroll = false) {
@@ -2865,7 +2875,7 @@
         const preferred = $('.rp-pg .rp-g') || $('#rpX') || candidates[0];
         setFocused(preferred, true);
       } else if (scope.id === 'challengesView') {
-        const preferred = $('.rp-mode') || $('#challengesBackBtn') || candidates[0];
+        const preferred = $('.rp-mode') || $('#navHomeBtn') || candidates[0];
         setFocused(preferred, true);
       } else {
         setFocused(candidates[0], true);
@@ -3048,6 +3058,10 @@
   }
 
   function moveInConsoleView(cur, dir) {
+    const topItems = [
+      $('#navHomeBtn'), $('#navAccountBtn'), $('#navMandosBtn'),
+      $('#navPremiumBtn'), $('#navContactBtn'), $('#supabaseStatusBadge'), $('#cfgGearBtn')
+    ].filter(isVisible);
     const topRows = $$('#hubTopListRows .cp-top-row').filter(isVisible);
     const featCard = $('#hubFeatCard');
     const topLibCards = $$('#hubTopLibGrid .poster-card').filter(isVisible);
@@ -3062,9 +3076,21 @@
       return railBtns.find((b) => b.classList.contains('active')) || railBtns[0];
     };
 
+    const topIdx = topItems.indexOf(cur);
+    if (topIdx !== -1) {
+      if (dir === 'ArrowLeft' && topIdx > 0) return topItems[topIdx - 1];
+      if (dir === 'ArrowRight' && topIdx < topItems.length - 1) return topItems[topIdx + 1];
+      if (dir === 'ArrowDown') {
+        if (topIdx >= topItems.length - 1 && railBtns.length) return railBtns[0];
+        if (topIdx <= 1 && topRows.length) return topRows[0];
+        return isVisible(featCard) ? featCard : (topRows[0] || topLibCards[0] || filterChips[0] || allCards[0] || null);
+      }
+      return null;
+    }
+
     const rIdx = railBtns.indexOf(cur);
     if (rIdx !== -1) {
-      if (dir === 'ArrowUp' && rIdx > 0) return railBtns[rIdx - 1];
+      if (dir === 'ArrowUp') return rIdx > 0 ? railBtns[rIdx - 1] : ($('#cfgGearBtn') || topItems[topItems.length - 1] || null);
       if (dir === 'ArrowDown' && rIdx < railBtns.length - 1) return railBtns[rIdx + 1];
       if (dir === 'ArrowLeft') {
         if (state.lastConsoleMainFocus && isVisible(state.lastConsoleMainFocus) && !state.lastConsoleMainFocus.closest('#consoleRail')) {
@@ -3077,7 +3103,7 @@
 
     const trIdx = topRows.indexOf(cur);
     if (trIdx !== -1) {
-      if (dir === 'ArrowUp' && trIdx > 0) return topRows[trIdx - 1];
+      if (dir === 'ArrowUp') return trIdx > 0 ? topRows[trIdx - 1] : ($('#navHomeBtn') || topItems[0] || null);
       if (dir === 'ArrowDown') {
         if (trIdx < topRows.length - 1) return topRows[trIdx + 1];
         return topLibCards[0] || filterChips[0] || allCards[0] || null;
@@ -3087,6 +3113,7 @@
     }
 
     if (cur === featCard) {
+      if (dir === 'ArrowUp') return $('#navMandosBtn') || topItems[0] || null;
       if (dir === 'ArrowLeft') return topRows[state.topFeatIdx] || topRows[0] || null;
       if (dir === 'ArrowRight') return enterRail();
       if (dir === 'ArrowDown') return topLibCards[Math.min(1, topLibCards.length - 1)] || filterChips[0] || allCards[0] || null;
@@ -3355,6 +3382,7 @@
 
     // Top Navigation
     $('#navHomeBtn')?.addEventListener('click', () => {
+      closeRetosModeModal(true);
       state.currentConsoleKey = null;
       showView('home');
     });
@@ -3435,11 +3463,6 @@
     });
 
     // Challenges Screen
-    $('#challengesBackBtn')?.addEventListener('click', () => {
-      closeRetosModeModal(true);
-      showView('home');
-    });
-    $('#chCfgGearBtn')?.addEventListener('click', openDrawer);
     $('#challengesView')?.addEventListener('click', (ev) => {
       const target = ev.target;
       if (!target || typeof target.closest !== 'function') return;

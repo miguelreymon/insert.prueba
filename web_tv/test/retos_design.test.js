@@ -410,6 +410,26 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.ok(uni0, 'Universes must render');
   uni0.click();
 
+  // Verify #mainTopBar sits in #mainShell outside #homeView so logo + menu stay visible on all pages
+  const mainTopBar = document.querySelector('#mainTopBar');
+  const mainShell = document.querySelector('#mainShell');
+  assert.ok(mainTopBar, 'Global #mainTopBar must exist');
+  assert.equal(mainTopBar.parentElement, mainShell, '#mainTopBar must live in #mainShell outside #homeView');
+  assert.equal(mainTopBar.querySelector('.top-logo') !== null, true);
+  assert.equal(mainTopBar.querySelector('#navHomeBtn') !== null, true);
+
+  // Open NES Console/Emulator page and confirm header stays visible and #navHomeBtn returns to Home
+  const nesTile = document.querySelector('#consoleCarousel .console-tile[data-console="nes"]');
+  assert.ok(nesTile, 'NES console tile must exist');
+  nesTile.click();
+  assert.equal(document.querySelector('#consoleView').classList.contains('hidden'), false);
+  assert.equal(mainShell.getAttribute('data-view'), 'console');
+  assert.equal(document.querySelector('#navHomeBtn').classList.contains('active'), false);
+  assert.equal(mainTopBar.getBoundingClientRect().height > 0, true, 'Header must stay visible on emulator pages');
+  document.querySelector('#navHomeBtn').click();
+  assert.equal(document.querySelector('#homeView').classList.contains('hidden'), false);
+  assert.equal(document.querySelector('#navHomeBtn').classList.contains('active'), true);
+
   const retosBtn = document.querySelector('#retosBtn');
   assert.ok(retosBtn);
   retosBtn.click();
@@ -417,28 +437,41 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   const challengesView = document.querySelector('#challengesView');
   assert.equal(challengesView.classList.contains('hidden'), false);
   assert.equal(challengesView.classList.contains('on'), true);
-  assert.equal(document.querySelectorAll('#rpModesGrid .rp-mode').length, 6);
-  assert.equal(document.querySelectorAll('#rpTabs .rp-tab').length, 7);
-  assert.equal(document.querySelectorAll('#rpList .rp-row').length, 12);
+  assert.equal(mainShell.getAttribute('data-view'), 'challenges');
+  assert.equal(mainTopBar.getBoundingClientRect().height > 0, true, 'Header must stay visible on Retos');
+
+  const modeCards = document.querySelectorAll('#rpModesGrid .rp-mode');
+  assert.equal(modeCards.length, 6);
+  assert.equal(modeCards[0].querySelector('h3').textContent, 'Sabotaje', 'Sabotaje must be first mode');
+  assert.equal(modeCards[2].querySelector('h3').textContent, 'Speedrun', 'Speedrun must swap to third slot');
+
+  const tabs = document.querySelectorAll('#rpTabs .rp-tab');
+  assert.equal(tabs.length, 7);
+  assert.equal(tabs[1].getAttribute('data-ft'), 'sab');
+  assert.equal(tabs[3].getAttribute('data-ft'), 'spd');
+
+  const activeRows = document.querySelectorAll('#rpList .rp-row');
+  assert.equal(activeRows.length, 12);
+  assert.equal(activeRows[0].querySelector('.rp-rt').textContent.includes('Super Mario Bros. 3'), true);
   assert.equal(document.querySelectorAll('#rpSoonGrid .rp-sc').length, 4);
   assert.equal(document.querySelector('#rpN1').textContent, '670');
   assert.equal(document.querySelector('#rpNModes').textContent, '6');
 
-  // Filter active challenges by Arcade
-  const arcTab = document.querySelector('#rpTabs [data-ft="arc"]');
-  arcTab.click();
-  assert.equal(arcTab.classList.contains('on'), true);
+  // Filter active challenges by Sabotaje
+  const sabTab = document.querySelector('#rpTabs [data-ft="sab"]');
+  sabTab.click();
+  assert.equal(sabTab.classList.contains('on'), true);
   assert.equal(document.querySelectorAll('#rpList .rp-row').length, 2);
 
   // Restore all
   document.querySelector('#rpTabs [data-ft="all"]').click();
   assert.equal(document.querySelectorAll('#rpList .rp-row').length, 12);
 
-  // Open Arcade mode modal
-  document.querySelector('#rpModesGrid .rp-mode[data-m="2"]').click();
+  // Open Sabotaje mode modal (index 0)
+  document.querySelector('#rpModesGrid .rp-mode[data-m="0"]').click();
   const rpd = document.querySelector('#rpd');
   assert.equal(rpd.classList.contains('on'), true);
-  assert.equal(rpd.querySelector('.rp-ph h3').textContent, 'Arcade');
+  assert.equal(rpd.querySelector('.rp-ph h3').textContent, 'Sabotaje');
   assert.equal(rpd.querySelectorAll('.rp-pg .rp-g').length, 6);
 
   // Escape closes modal first without leaving Challenges view
@@ -446,9 +479,9 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.equal(rpd.classList.contains('on'), false);
   assert.equal(challengesView.classList.contains('hidden'), false);
 
-  // Re-open Arcade modal & click Super Mario Bros. 3 (index 1) -> launches sabotage mode!
-  document.querySelector('#rpModesGrid .rp-mode[data-m="2"]').click();
-  rpd.querySelector('.rp-pg .rp-g[data-pg="1"]').click();
+  // Re-open Sabotaje modal & click Super Mario Bros. 3 (index 0) -> launches sabotage mode!
+  document.querySelector('#rpModesGrid .rp-mode[data-m="0"]').click();
+  rpd.querySelector('.rp-pg .rp-g[data-pg="0"]').click();
   await new Promise((r) => setTimeout(r, 20));
 
   const playCfgRaw = sessionStore.get('ic_play_cfg');
@@ -458,9 +491,10 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.equal(playCfg.sabotage, true);
   assert.ok(redirectUrl.includes('/play.html') || redirectUrl === '');
 
-  // Cancel launch overlay and test Premium modal fallback for N64 game
+  // Cancel launch overlay and test Premium modal fallback for N64 game inside Speedrun (index 2)
   document.querySelector('#lcCancelBtn').click();
-  document.querySelector('#rpModesGrid .rp-mode[data-m="0"]').click();
+  document.querySelector('#rpModesGrid .rp-mode[data-m="2"]').click();
+  assert.equal(rpd.querySelector('.rp-ph h3').textContent, 'Speedrun');
   rpd.querySelector('.rp-pg .rp-g[data-pg="0"]').click();
   assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
 
