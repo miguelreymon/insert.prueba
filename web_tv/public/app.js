@@ -37,19 +37,23 @@
   UNIVERSES[4].ring = '#FF9A4A';
 
   const CAROUSEL_CONSOLES = [
+    // Emuladores con versión Demo (primero a la izquierda)
     { label: 'NES', iconKey: 'nes', consoleKey: 'nes' },
     { label: 'Super Nintendo', iconKey: 'snes', consoleKey: 'snes' },
-    { label: 'Nintendo 64', iconKey: 'n64', consoleKey: 'n64' },
     { label: 'Game Boy', iconKey: 'gb', consoleKey: 'gbc' },
     { label: 'Arcade', iconKey: 'arcade', consoleKey: 'arcade' },
+    { label: 'Game Boy Advance', iconKey: 'gba', consoleKey: 'gba' },
+    { label: 'Mega Drive', iconKey: 'md', consoleKey: 'genesis' },
+    // Emuladores Premium (después)
     { label: 'PS1', iconKey: 'psx', consoleKey: 'psx' },
+    { label: 'Nintendo 64', iconKey: 'n64', consoleKey: 'n64' },
+    { label: 'Nintendo DS', iconKey: 'ds', consoleKey: 'ds' },
+    { label: 'Dreamcast', iconKey: 'dc', consoleKey: 'dreamcast' },
     { label: 'PS2', iconKey: 'ps2', consoleKey: 'ps2' },
     { label: 'Switch', iconKey: 'sw1', consoleKey: 'switch' },
-    { label: 'Nintendo DS', iconKey: 'ds', consoleKey: 'ds' },
     { label: '3DS', iconKey: '3ds', consoleKey: '3ds' },
     { label: 'Wii', iconKey: 'wii', consoleKey: 'wii' },
     { label: 'Wii U', iconKey: 'wiiu', consoleKey: 'wiiu' },
-    { label: 'Game Boy Advance', iconKey: 'gba', consoleKey: 'gba' },
     { label: 'GameCube', iconKey: 'gc', consoleKey: 'gc' },
     { label: 'PSP', iconKey: 'psp', consoleKey: 'psp' },
     { label: 'PS Vita', iconKey: 'vita', consoleKey: 'psvita' },
@@ -57,9 +61,7 @@
     { label: 'PS4', iconKey: 'ps4', consoleKey: 'ps4' },
     { label: 'PS5', iconKey: 'ps5', consoleKey: 'ps5' },
     { label: 'Xbox 360', iconKey: 'x360', consoleKey: 'xbox-360' },
-    { label: 'Xbox One', iconKey: 'xone', consoleKey: 'xbox-one' },
-    { label: 'Dreamcast', iconKey: 'dc', consoleKey: 'dreamcast' },
-    { label: 'Mega Drive', iconKey: 'md', consoleKey: 'genesis' }
+    { label: 'Xbox One', iconKey: 'xone', consoleKey: 'xbox-one' }
   ];
 
   const DEFAULT_RECENTS = [

@@ -595,7 +595,7 @@ body.theme-dark .home-scrim {
 
 .games-counter-pill {
   height: calc(62 * var(--u));
-  padding: 0 calc(18 * var(--u)) 0 calc(10 * var(--u));
+  padding: 0 calc(20 * var(--u));
   border-radius: 999px;
   border: calc(1.5 * var(--u)) solid rgba(255, 179, 0, 0.42);
   background: linear-gradient(180deg, #FFFFFF 0%, #D8E4F7 100%);
@@ -603,6 +603,10 @@ body.theme-dark .home-scrim {
   align-items: center;
   gap: calc(10 * var(--u));
   box-shadow: 0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(10, 20, 40, 0.16);
+}
+
+.ch-record-badge {
+  padding-left: calc(10 * var(--u));
 }
 
 .gc-icon-box {
