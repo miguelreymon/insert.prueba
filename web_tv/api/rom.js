@@ -226,10 +226,9 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // Vercel serverless response payload limit (~4.5 MB)
     if (buf.length > 4.4 * 1024 * 1024) {
       return res.status(413).json({
-        error: `La ROM pesa ${(buf.length / (1024 * 1024)).toFixed(2)} MB y supera el límite de 4.5 MB del proxy Vercel. Habilita CORS en el bucket de Supabase para cargarla directo.`
+        error: `La ROM pesa ${(buf.length / (1024 * 1024)).toFixed(2)} MB y supera el límite de 4.5 MB permitido por el servidor.`
       });
     }
 

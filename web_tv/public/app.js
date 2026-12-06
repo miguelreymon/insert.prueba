@@ -884,7 +884,7 @@
       if (lblEl) lblEl.textContent = 'JUEGOS';
       animateGamesCounter(state.games.length);
     } catch (err) {
-      console.error('Supabase error:', err);
+      console.error('Catalog error:', err);
       state.supabaseConnected = false;
       if (dot) dot.className = 'gc-dot err';
       if (numEl) numEl.textContent = '!';
@@ -1218,7 +1218,7 @@
             <div class="poster-fallback">${escapeHtml(tg.t)}</div>
             ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" fetchpriority="high" decoding="async" class="${cachedOk ? 'loaded' : ''}" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
             <div class="poster-scrim"></div>
-            <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ WEB' : '📺 APK'}</span>
+            <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ WEB' : '⭐ PREMIUM'}</span>
             ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : ''}
             <div class="poster-title">${escapeHtml(tg.t)}</div>
           </button>
@@ -1253,15 +1253,15 @@
       );
     }
 
-    countEl.textContent = `${list.length} ${list.length === 1 ? 'juego' : 'juegos'} en Supabase`;
+    countEl.textContent = `${list.length} ${list.length === 1 ? 'juego' : 'juegos'} disponibles`;
 
     if (list.length === 0) {
       grid.innerHTML = `
         <div class="empty-box">
           ${state.supabaseConnected === false
-            ? 'No se pudo conectar con Supabase. Pulsa el contador superior en Home para reintentar.'
+            ? 'No se pudo conectar con el catálogo. Pulsa el contador superior en Home para reintentar.'
             : (state.supabaseConnected === null
-                ? 'Cargando catálogo desde Supabase…'
+                ? 'Cargando catálogo de juegos…'
                 : 'No hay juegos que coincidan con el filtro actual en esta consola.')}
         </div>
       `;
@@ -1286,7 +1286,7 @@
           <div class="poster-fallback">${escapeHtml(g.title)}</div>
           ${imgTag}
           <div class="poster-scrim"></div>
-          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ WEB' : '📺 APK'}</span>
+          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ WEB' : '⭐ PREMIUM'}</span>
           ${g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : ''}
           <div class="poster-title">${escapeHtml(g.title)}</div>
         </button>
@@ -1366,7 +1366,7 @@
     $('#hubWatermark').textContent = meta?.wm || displayName.toUpperCase();
     $('#hubConsoleIcon').src = iconSrc;
     $('#hubTitle').textContent = displayName;
-    $('#hubTagline').textContent = meta?.tg || 'Catálogo conectado en tiempo real con Supabase.';
+    $('#hubTagline').textContent = meta?.tg || 'Catálogo conectado en tiempo real.';
     $('#hubTopListHeading').textContent = `TOP 4 · ${meta?.sh || displayName.toUpperCase()}`;
     $('#hubLibSub').textContent = displayName;
 
@@ -1383,7 +1383,7 @@
     const modeChip = $('#hubPlayModeChip');
     if (modeChip) {
       modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
-      modeChip.textContent = isWeb ? '▶ JUGABLE EN NAVEGADOR' : '📺 DISPONIBLE EN APP ANDROID TV';
+      modeChip.textContent = isWeb ? '▶ JUGABLE EN NAVEGADOR' : '⭐ REQUIERE PASE PREMIUM';
     }
 
     const charImg = $('#hubCharImg');
@@ -1475,7 +1475,7 @@
   function openApkNotice(systemName, gameTitle) {
     const textEl = $('#apkModalText');
     if (textEl) {
-      textEl.innerHTML = `<strong>${escapeHtml(gameTitle || systemName)}</strong> (${escapeHtml(systemName)}) utiliza emulación nativa de alto rendimiento disponible en la app <strong>Insert Coins para Android / Android TV</strong>. En la versión Web TV puedes jugar directamente NES, Super Nintendo, Game Boy / Color, GBA, Mega Drive y NeoGeo Pocket.`;
+      textEl.innerHTML = `Para jugar a <strong>${escapeHtml(gameTitle || systemName)}</strong> (${escapeHtml(systemName)}) y acceder a estos emuladores y juegos necesitas la <strong>versión Premium de Insert Coins</strong>.<br><br>¡Consigue tu pase Premium para desbloquear todo el catálogo!`;
     }
     openModal('apkModal');
   }
@@ -1490,7 +1490,7 @@
     const resp = await fetch(url, opts);
     if (!resp.ok) {
       if (resp.status === 413) {
-        throw new Error('La ROM supera el límite de 4.5 MB del proxy Vercel. Habilita CORS en Supabase para cargarla directo.');
+        throw new Error('La ROM supera el límite de descarga permitido por el servidor.');
       }
       let msg = `HTTP ${resp.status}`;
       try {
@@ -1721,10 +1721,10 @@
     if (rtDot && rtLabel) {
       if (rtConnected) {
         rtDot.className = 'rt-dot ok';
-        rtLabel.textContent = `Conectado a Supabase Realtime (Sala ${state.roomCode})`;
+        rtLabel.textContent = `Conectado en tiempo real (Sala ${state.roomCode})`;
       } else {
         rtDot.className = 'rt-dot';
-        rtLabel.textContent = 'Conectando a Supabase Realtime…';
+        rtLabel.textContent = 'Conectando mandos en tiempo real…';
       }
     }
 
@@ -2725,14 +2725,14 @@
       openInfoModal(
         '/assets/img/premium.svg',
         'INSERT COINS PREMIUM',
-        'Accede desde tu Smart TV al catálogo completo conectado a Supabase, soporte multijugador inalámbrico con mandos QR en tiempo real y partidas guardadas.\n\nEdición Web TV · Clave exclusiva activa.'
+        'Para jugar a todos los emuladores y juegos exclusivos necesitas la versión Premium de Insert Coins.\n\n¡Consigue tu pase Premium para desbloquear todo el catálogo, soporte multijugador inalámbrico con mandos QR en tiempo real y partidas guardadas!'
       );
     });
     $('#navContactBtn')?.addEventListener('click', () => {
       openInfoModal(
         '/assets/img/agenda.webp',
         'CONTACTO · INSERT COINS',
-        '¿Necesitas ayuda para conectar tu móvil como mando o configurar tu Smart TV?\n\nEscanea el QR desde la pestaña MANDOS o escribe al equipo de Insert Coins desde la app oficial.'
+        '¿Necesitas ayuda para conectar tu móvil como mando, conseguir tu pase Premium o configurar tu Smart TV?\n\nEscanea el QR desde la pestaña MANDOS o ponte en contacto con el equipo de Insert Coins.'
       );
     });
     $('#supabaseStatusBadge')?.addEventListener('click', () => {
@@ -2795,7 +2795,7 @@
           '/assets/res/cover_super_mario_world.png',
           'SUPER MARIO BROS. 3',
           state.supabaseConnected === false
-            ? 'Conecta con Supabase para descargar la ROM de Super Mario Bros. 3 y jugar desde tu navegador.'
+            ? 'No se pudo conectar con el catálogo para descargar la ROM de Super Mario Bros. 3. Inténtalo de nuevo en unos segundos.'
             : 'Cargando catálogo de Super Mario Bros. 3… Inténtalo de nuevo en unos segundos.'
         );
       }

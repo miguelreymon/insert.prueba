@@ -232,7 +232,7 @@ async function fetchCatalogFromSupabase(force = false) {
       ts: now,
       games: cachedCatalog.games,
       connected: cachedCatalog.games.length > 0 ? true : false,
-      error: err.message || 'Error conectando a Supabase'
+      error: err.message || 'Error conectando al catálogo'
     };
   }
   return cachedCatalog;

@@ -68,17 +68,19 @@
     .btn-exit { background: #dc2626; color: #fff; }
     .stage-wrap {
       position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
       background: #000;
       overflow: hidden;
     }
-    /* Fullscreen gameplay while preserving native pixel proportions (--game-ar) */
+    /* Fullscreen gameplay filling TV screen height in 1:1 square proportions */
     #game {
       width: 100%;
       height: 100%;
@@ -99,17 +101,17 @@
       image-rendering: crisp-edges;
     }
     #liteCanvas {
-      width: min(100vw, calc(100vh * var(--game-ar, 1.06667)));
-      width: min(100vw, calc(100dvh * var(--game-ar, 1.06667)));
-      height: min(100vh, calc(100vw / var(--game-ar, 1.06667)));
-      height: min(100dvh, calc(100vw / var(--game-ar, 1.06667)));
-      object-fit: contain;
+      width: 100vh;
+      height: 100vh;
+      max-width: 100vw;
+      max-height: 100vh;
       image-rendering: -moz-crisp-edges;
       image-rendering: -webkit-crisp-edges;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       background: #000;
       display: block;
+      flex-shrink: 0;
     }
     .lite-status {
       position: absolute;
@@ -366,6 +368,18 @@
     soundHint.onclick = function () {
       if (inputSink && inputSink.unlockAudio) inputSink.unlockAudio();
     };
+    function fitLiteCanvas(c) {
+      var canvas = c || document.getElementById('liteCanvas');
+      if (!canvas || !canvas.style) return;
+      var vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1280;
+      var vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 720;
+      var side = Math.min(vw, vh);
+      canvas.style.width = side + 'px';
+      canvas.style.height = side + 'px';
+    }
+    window.addEventListener('resize', function () { fitLiteCanvas(); });
+    window.addEventListener('orientationchange', function () { setTimeout(fitLiteCanvas, 60); });
+
     ['pointerdown', 'touchstart', 'keydown'].forEach(function (evName) {
       window.addEventListener(evName, function (ev) {
         if (inputSink && inputSink.unlockAudio) inputSink.unlockAudio();
@@ -905,8 +919,8 @@
       canvas.id = 'liteCanvas';
       canvas.width = 256;
       canvas.height = 240;
-      canvas.style.setProperty('--game-ar', String(256 / 240));
       stage.appendChild(canvas);
+      fitLiteCanvas(canvas);
 
       var ctx = canvas.getContext('2d', { alpha: false });
       var curW = 256;
@@ -1138,7 +1152,7 @@
           curH = h;
           canvas.width = w;
           canvas.height = h;
-          canvas.style.setProperty('--game-ar', String(w / h));
+          fitLiteCanvas(canvas);
           imgData = ctx.createImageData(w, h);
         }
         var byteLen = curW * curH * 4;
@@ -1716,8 +1730,8 @@
       canvas.id = 'liteCanvas';
       canvas.width = 160;
       canvas.height = 144;
-      canvas.style.setProperty('--game-ar', String(160 / 144));
       stage.appendChild(canvas);
+      fitLiteCanvas(canvas);
 
       var WB = window.WasmBoy && (window.WasmBoy.WasmBoy || window.WasmBoy);
       if (!WB || typeof WB.config !== 'function' || typeof WB.loadROM !== 'function') {
