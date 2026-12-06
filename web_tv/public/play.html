@@ -323,17 +323,19 @@
       document.getElementById('qrSvg').innerHTML = '';
     };
 
-    // Detect engine mode: ultra-light TV engine for NES & GB/GBC by default
+    // Detect engine mode: ultra-light TV engine for NES, SNES & GB/GBC by default
     var isNes = (cfg.core === 'fceumm' || cfg.consoleKey === 'nes');
+    var isSnes = (cfg.core === 'snes9x' || cfg.consoleKey === 'snes');
     var isGb = (cfg.core === 'gambatte' || cfg.consoleKey === 'gbc' || cfg.consoleKey === 'gb');
     var activeEngine = 'ejs';
     if (cfg.engine !== 'ejs') {
       if (isNes) activeEngine = 'jsnes';
+      else if (isSnes) activeEngine = 'snes9x';
       else if (isGb) activeEngine = 'wasmboy';
     }
 
     var engineBtn = document.getElementById('engineBtn');
-    if (isNes || isGb) {
+    if (isNes || isSnes || isGb) {
       engineBtn.style.display = 'inline-block';
       if (activeEngine === 'ejs') {
         engineBtn.textContent = '⚡ Modo TV Ligero';
@@ -904,6 +906,34 @@
       return chunks.join('');
     }
 
+    async function fetchCachedAsset(urls, cacheKey, asBinary) {
+      try {
+        if (typeof caches !== 'undefined') {
+          var c = await caches.open('ic-rom-v1');
+          var hit = await c.match(cacheKey);
+          if (hit) return asBinary ? await hit.arrayBuffer() : await hit.text();
+        }
+      } catch (_e) {}
+      for (var i = 0; i < urls.length; i++) {
+        try {
+          var r = await fetch(urls[i]);
+          if (!r.ok) continue;
+          var ab = await r.arrayBuffer();
+          if (ab.byteLength < 1024) continue;
+          try {
+            if (typeof caches !== 'undefined') {
+              var c2 = await caches.open('ic-rom-v1');
+              await c2.put(cacheKey, new Response(ab.slice(0), {
+                headers: { 'Content-Type': asBinary ? 'application/wasm' : 'application/javascript' }
+              }));
+            }
+          } catch (_e) {}
+          return asBinary ? ab : new TextDecoder('utf-8').decode(ab);
+        } catch (_e) {}
+      }
+      throw new Error('Asset fetch failed');
+    }
+
     // ==================== LIGHTWEIGHT NES ENGINE (FCEUMM WASM + DRC 100MS AUDIO + JSNES 3.1 FALLBACK) ====================
     async function startJsnes() {
       setLiteStatus('Cargando Nintendo NES…', 'Iniciando núcleo WebAssembly nativo para Smart TV…', false);
@@ -1184,34 +1214,6 @@
           var b = KEY_MAP[e.key];
           if (b) { e.preventDefault(); inputSink.onButton(1, b, false); }
         });
-      }
-
-      async function fetchCachedAsset(urls, cacheKey, asBinary) {
-        try {
-          if (typeof caches !== 'undefined') {
-            var c = await caches.open('ic-rom-v1');
-            var hit = await c.match(cacheKey);
-            if (hit) return asBinary ? await hit.arrayBuffer() : await hit.text();
-          }
-        } catch (_e) {}
-        for (var i = 0; i < urls.length; i++) {
-          try {
-            var r = await fetch(urls[i]);
-            if (!r.ok) continue;
-            var ab = await r.arrayBuffer();
-            if (ab.byteLength < 1024) continue;
-            try {
-              if (typeof caches !== 'undefined') {
-                var c2 = await caches.open('ic-rom-v1');
-                await c2.put(cacheKey, new Response(ab.slice(0), {
-                  headers: { 'Content-Type': asBinary ? 'application/wasm' : 'application/javascript' }
-                }));
-              }
-            } catch (_e) {}
-            return asBinary ? ab : new TextDecoder('utf-8').decode(ab);
-          } catch (_e) {}
-        }
-        throw new Error('Asset fetch failed');
       }
 
       function runFceummWasmWorker(romU8Copy) {
@@ -1801,7 +1803,641 @@
       hideLiteStatus();
     }
 
-    // ==================== EMULATORJS (SNES / GBA / MD / NGP / FALLBACK) ====================
+    // ==================== LIGHTWEIGHT SNES ENGINE (SNES9X WASM WORKER + DRC 100MS AUDIO) ====================
+    async function startSnesLite() {
+      setLiteStatus('Cargando Super Nintendo…', 'Iniciando núcleo ligero de bajo consumo para Smart TV…', false);
+
+      var romBytes = await fetchRawRomBytes(cfg.romUrl, ['.sfc', '.smc', '.swc', '.fig']);
+      var romU8 = (romBytes instanceof Uint8Array) ? romBytes : new Uint8Array(romBytes);
+      if (romU8.length < 32768) {
+        throw new Error('El archivo descargado no parece una ROM válida de Super Nintendo.');
+      }
+
+      var pair = await Promise.all([
+        fetchCachedAsset([
+          'https://cdn.jsdelivr.net/npm/romdev-platform-snes@0.12.2/wasm/snes9x_libretro.js',
+          'https://unpkg.com/romdev-platform-snes@0.12.2/wasm/snes9x_libretro.js'
+        ], 'core:snes9x:0.12.2:js', false),
+        fetchCachedAsset([
+          'https://cdn.jsdelivr.net/npm/romdev-platform-snes@0.12.2/wasm/snes9x_libretro.wasm',
+          'https://unpkg.com/romdev-platform-snes@0.12.2/wasm/snes9x_libretro.wasm'
+        ], 'core:snes9x:0.12.2:wasm', true)
+      ]);
+      var wasmJsRaw = pair[0];
+      var wasmBin = pair[1];
+
+      var stage = document.getElementById('game');
+      stage.innerHTML = '';
+      var canvas = document.createElement('canvas');
+      canvas.id = 'liteCanvas';
+      canvas.width = 256;
+      canvas.height = 224;
+      stage.appendChild(canvas);
+      fitLiteCanvas(canvas);
+
+      var ctx = canvas.getContext('2d', { alpha: false });
+      var curW = 256;
+      var curH = 224;
+      var imgData = ctx.createImageData(curW, curH);
+
+      // Libretro standard SNES joypad IDs
+      var SNES_RETRO_BTN = {
+        B: 0, CROSS: 0,
+        Y: 1, SQUARE: 1,
+        SELECT: 2,
+        START: 3,
+        UP: 4,
+        DOWN: 5,
+        LEFT: 6,
+        RIGHT: 7,
+        A: 8, CIRCLE: 8,
+        X: 9, TRIANGLE: 9,
+        L: 10, L1: 10, L2: 10,
+        R: 11, R1: 11, R2: 11
+      };
+
+      var audioCtx = null;
+      var audioStarted = false;
+      var workletNode = null;
+      var scriptNode = null;
+      var hwRate = 48000;
+      var audioQueueSamples = 0;
+
+      var RING_SIZE = 32768;
+      var ringM = new Float32Array(RING_SIZE);
+      var rWrite = 0;
+      var rRead = 0;
+      var lastSampleM = 0;
+      var returnAudioBuf = function () {};
+      var syncAudioState = function () {};
+
+      function pushAudioSamples(ab, count) {
+        if (soundMuted || !audioCtx || audioCtx.state !== 'running') {
+          returnAudioBuf(ab);
+          return;
+        }
+        if (workletNode && workletNode.port) {
+          workletNode.port.postMessage({ t: 'a', b: ab, n: count }, [ab]);
+          return;
+        }
+        var mArr = new Float32Array(ab, 0, count);
+        var maxFill = Math.floor(hwRate * 0.24);
+        var tgtFill = Math.floor(hwRate * 0.10);
+        for (var i = 0; i < count; i++) {
+          var nx = (rWrite + 1) & (RING_SIZE - 1);
+          if (nx === rRead) rRead = (rRead + 1) & (RING_SIZE - 1);
+          ringM[rWrite] = mArr[i];
+          rWrite = nx;
+        }
+        returnAudioBuf(ab);
+        var avail = (rWrite - rRead) & (RING_SIZE - 1);
+        if (avail > maxFill) {
+          rRead = (rRead + (avail - tgtFill)) & (RING_SIZE - 1);
+          avail = (rWrite - rRead) & (RING_SIZE - 1);
+        }
+        audioQueueSamples = avail;
+      }
+
+      async function setupAudio() {
+        if (audioStarted) return;
+        audioStarted = true;
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          try {
+            audioCtx = new AudioCtx({ sampleRate: 48000, latencyHint: 'playback' });
+          } catch (_e1) {
+            try {
+              audioCtx = new AudioCtx({ latencyHint: 'playback' });
+            } catch (_e2) {
+              audioCtx = new AudioCtx();
+            }
+          }
+          hwRate = audioCtx.sampleRate || 48000;
+
+          var workletReady = false;
+          if (audioCtx.audioWorklet && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+            try {
+              var snesAwCode = [
+                'class SnesAudioProc extends AudioWorkletProcessor {',
+                '  constructor(opts){',
+                '    super();',
+                '    this.R = 32768;',
+                '    this.bM = new Float32Array(this.R);',
+                '    this.w = 0; this.r = 0; this.lM = 0;',
+                '    this.muted = false; this.qCount = 0;',
+                '    this.rate = (opts && opts.processorOptions && opts.processorOptions.hwRate) || 48000;',
+                '    this.port.onmessage = (ev) => {',
+                '      const m = ev.data; if (!m) return;',
+                '      if (m.t === "rst" || m.t === "m") {',
+                '        if (m.t === "m") this.muted = !!m.muted;',
+                '        if (this.muted || m.t === "rst") { this.w = 0; this.r = 0; this.lM = 0; }',
+                '        return;',
+                '      }',
+                '      if (m.t === "a") {',
+                '        const sM = new Float32Array(m.b, 0, m.n), n = m.n;',
+                '        const R = this.R, bM = this.bM;',
+                '        let w = this.w, r = this.r;',
+                '        for (let i = 0; i < n; i++) {',
+                '          const nx = (w + 1) & (R - 1);',
+                '          if (nx === r) r = (r + 1) & (R - 1);',
+                '          bM[w] = sM[i]; w = nx;',
+                '        }',
+                '        const maxF = (this.rate * 0.24) | 0, tgtF = (this.rate * 0.10) | 0;',
+                '        const av = (w - r) & (R - 1);',
+                '        if (av > maxF) r = (r + (av - tgtF)) & (R - 1);',
+                '        this.w = w; this.r = r;',
+                '        this.port.postMessage({ t: "ra", b: m.b }, [m.b]);',
+                '      }',
+                '    };',
+                '  }',
+                '  process(_ins, outs){',
+                '    const oL = outs[0][0], len = oL.length;',
+                '    if (this.muted) { oL.fill(0); this.w = 0; this.r = 0; return true; }',
+                '    const R = this.R, bM = this.bM;',
+                '    let r = this.r, w = this.w, lM = this.lM;',
+                '    for (let i = 0; i < len; i++) {',
+                '      if (r !== w) { lM = bM[r]; r = (r + 1) & (R - 1); }',
+                '      else { lM *= 0.99; }',
+                '      oL[i] = lM;',
+                '    }',
+                '    this.r = r; this.lM = lM;',
+                '    if ((++this.qCount & 7) === 0) this.port.postMessage((w - r) & (R - 1));',
+                '    return true;',
+                '  }',
+                '}',
+                'registerProcessor("snes-audio-proc", SnesAudioProc);'
+              ].join('\n');
+              var awBlob = new Blob([snesAwCode], { type: 'application/javascript' });
+              var awUrl = URL.createObjectURL(awBlob);
+              await audioCtx.audioWorklet.addModule(awUrl);
+              URL.revokeObjectURL(awUrl);
+              workletNode = new AudioWorkletNode(audioCtx, 'snes-audio-proc', {
+                numberOfInputs: 0,
+                numberOfOutputs: 1,
+                outputChannelCount: [1],
+                processorOptions: { hwRate: hwRate }
+              });
+              workletNode.port.onmessage = function (ev) {
+                var d = ev.data;
+                if (d && d.t === 'ra' && d.b) {
+                  returnAudioBuf(d.b);
+                } else if (typeof d === 'number') {
+                  audioQueueSamples = d;
+                }
+              };
+              workletNode.connect(audioCtx.destination);
+              workletReady = true;
+            } catch (_awErr) {
+              workletNode = null;
+            }
+          }
+
+          if (!workletReady && typeof audioCtx.createScriptProcessor === 'function') {
+            scriptNode = audioCtx.createScriptProcessor(2048, 0, 1);
+            scriptNode.onaudioprocess = function (e) {
+              var outL = e.outputBuffer.getChannelData(0);
+              var len = outL.length;
+              if (soundMuted || !audioCtx || audioCtx.state !== 'running') {
+                outL.fill(0);
+                rWrite = 0; rRead = 0; lastSampleM = 0;
+                audioQueueSamples = 0;
+                return;
+              }
+              for (var i = 0; i < len; i++) {
+                if (rRead !== rWrite) {
+                  lastSampleM = ringM[rRead];
+                  rRead = (rRead + 1) & (RING_SIZE - 1);
+                } else {
+                  lastSampleM *= 0.99;
+                }
+                outL[i] = lastSampleM;
+              }
+              audioQueueSamples = (rWrite - rRead) & (RING_SIZE - 1);
+            };
+            scriptNode.connect(audioCtx.destination);
+          }
+
+          audioCtx.onstatechange = function () {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'running') {
+              soundHint.classList.remove('show');
+              if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+              syncAudioState();
+            } else if (audioCtx.state === 'suspended') {
+              soundHint.classList.add('show');
+            }
+          };
+
+          if (audioCtx.state === 'suspended') {
+            soundHint.classList.add('show');
+          }
+        } catch (_e) {}
+      }
+
+      function unlockAudio() {
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(function () {
+            soundHint.classList.remove('show');
+            if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+            syncAudioState();
+          }).catch(function () {});
+        } else if (audioCtx.state === 'running') {
+          soundHint.classList.remove('show');
+          if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+          syncAudioState();
+        }
+      }
+
+      await setupAudio();
+
+      var latestVideoBuf = null;
+      var latestW = 256;
+      var latestH = 224;
+      var returnVideoBuf = function () {};
+
+      function paintVideoBuf(v, w, h) {
+        if (w && h && (w !== curW || h !== curH)) {
+          curW = w;
+          curH = h;
+          canvas.width = w;
+          canvas.height = h;
+          fitLiteCanvas(canvas);
+          imgData = ctx.createImageData(w, h);
+        }
+        var byteLen = curW * curH * 4;
+        var view = new Uint8ClampedArray(v, 0, byteLen);
+        imgData.data.set(view);
+        ctx.putImageData(imgData, 0, 0);
+        returnVideoBuf(v);
+      }
+
+      var wasmJs = wasmJsRaw
+        .replace(/var ENVIRONMENT_IS_NODE=true;/g, 'var ENVIRONMENT_IS_NODE=false;')
+        .replace(/await import\("module"\)/g, '({})')
+        .replace(/import\.meta\.url/g, 'self.location.href')
+        .replace(/export default create_snes9x;?\s*$/, '');
+      wasmJsRaw = null;
+
+      var snesWorkerCode = [
+        'var mod = null, ready = false;',
+        'var vPool = [], aPool = [], V_CAP = 983040;',
+        'var masks = [0, 0];',
+        'var skipVid = false, sentVid = false, audioActive = false;',
+        'var pixelFmt = 2, coreSr = 32040, coreFps = 60.0988;',
+        'var hwRate = 48000, drc = 1.0, resPos = 0, prevMono = 0;',
+        'var LUT565 = new Uint32Array(65536);',
+        'for (var c = 0; c < 65536; c++) {',
+        '  var r5 = ((c >> 11) & 31) * 255 / 31 | 0;',
+        '  var g6 = ((c >> 5) & 63) * 255 / 63 | 0;',
+        '  var b5 = (c & 31) * 255 / 31 | 0;',
+        '  LUT565[c] = 0xFF000000 | (b5 << 16) | (g6 << 8) | r5;',
+        '}',
+        'function strPtr(m, s){',
+        '  var b = new TextEncoder().encode(s + "\\0");',
+        '  var p = m._malloc(b.length);',
+        '  m.HEAPU8.set(b, p);',
+        '  return p;',
+        '}',
+        'function readStr(m, p){',
+        '  var s = "";',
+        '  while (m.HEAPU8[p]) s += String.fromCharCode(m.HEAPU8[p++]);',
+        '  return s;',
+        '}',
+        'function stepOne(skipVideo){',
+        '  skipVid = skipVideo;',
+        '  sentVid = false;',
+        '  mod._retro_run();',
+        '}',
+        'self.onmessage = function (ev) {',
+        '  var m = ev.data; if (!m) return;',
+        '  if (m.t === "rv") { if (vPool.length < 2) vPool.push(m.b); return; }',
+        '  if (m.t === "ra") { if (aPool.length < 6) aPool.push(m.b); return; }',
+        '  if (m.t === "btn") {',
+        '    var pi = (m.p === 2) ? 1 : 0;',
+        '    if (m.d) masks[pi] |= (1 << m.c); else masks[pi] &= ~(1 << m.c);',
+        '    return;',
+        '  }',
+        '  if (m.t === "aud") {',
+        '    var wasActive = audioActive; audioActive = !!m.active;',
+        '    if (!wasActive && audioActive && ready) {',
+        '      resPos = 0; prevMono = 0;',
+        '      for (var k = 0; k < 4; k++) stepOne(true);',
+        '    }',
+        '    return;',
+        '  }',
+        '  if (m.t === "step") {',
+        '    if (!ready) { postMessage({ t: "v_ack" }); return; }',
+        '    if (m.drc) drc = m.drc;',
+        '    if (m.extra > 0) stepOne(true);',
+        '    stepOne(false);',
+        '    if (!sentVid) postMessage({ t: "v_ack" });',
+        '    return;',
+        '  }',
+        '  if (m.t === "init") {',
+        '    hwRate = m.hwRate || 48000;',
+        '    audioActive = !!m.active;',
+        '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(V_CAP));',
+        '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(16384));',
+        '    try { (0, eval)(m.wasmJs); m.wasmJs = null; } catch (ex) {',
+        '      postMessage({ t: "err", msg: "Eval SNES WASM glue failed" }); return;',
+        '    }',
+        '    create_snes9x({ wasmBinary: new Uint8Array(m.wasmBin), print: function(){}, printErr: function(){} }).then(function (inst) {',
+        '      mod = inst; m.wasmBin = null;',
+        '      var romU8 = new Uint8Array(m.rom);',
+        '      try { mod.FS.mkdir("/roms"); } catch (_e) {}',
+        '      mod.FS.writeFile("/roms/game.sfc", romU8);',
+        '      var slashPtr = strPtr(mod, "/");',
+        '      var playerPtr = strPtr(mod, "player");',
+        '      var vars = new Map();',
+        '      var envPtr = mod.addFunction(function (rawCmd, data) {',
+        '        var cmd = rawCmd & 0xFFFF;',
+        '        if (cmd === 2) { mod.HEAPU8[data] = 0; return 1; }',
+        '        if (cmd === 3) { mod.HEAPU8[data] = 1; return 1; }',
+        '        if (cmd === 9 || cmd === 30 || cmd === 31 || cmd === 19) { mod.HEAP32[data >> 2] = slashPtr; return 1; }',
+        '        if (cmd === 10) { pixelFmt = mod.HEAP32[data >> 2]; return 1; }',
+        '        if (cmd === 16) {',
+        '          var p = data;',
+        '          while (true) {',
+        '            var kp = mod.HEAP32[p >> 2], dp = mod.HEAP32[(p >> 2) + 1];',
+        '            if (!kp) break;',
+        '            var k = readStr(mod, kp), d = dp ? readStr(mod, dp) : "";',
+        '            var semi = d.indexOf("; ");',
+        '            if (semi >= 0) {',
+        '              var val = d.slice(semi + 2).split("|")[0];',
+        '              if (k === "snes9x_audio_interpolation") val = "linear";',
+        '              else if (k === "snes9x_blargg") val = "disabled";',
+        '              else if (k === "snes9x_hires_blend") val = "disabled";',
+        '              vars.set(k, strPtr(mod, val));',
+        '            }',
+        '            p += 8;',
+        '          }',
+        '          return 1;',
+        '        }',
+        '        if (cmd === 15) {',
+        '          var kp2 = mod.HEAP32[data >> 2];',
+        '          if (!kp2) return 0;',
+        '          var vp = vars.get(readStr(mod, kp2));',
+        '          if (!vp) { mod.HEAP32[(data >> 2) + 1] = 0; return 0; }',
+        '          mod.HEAP32[(data >> 2) + 1] = vp;',
+        '          return 1;',
+        '        }',
+        '        if (cmd === 17) { mod.HEAPU8[data] = 0; return 1; }',
+        '        if (cmd === 38) { mod.HEAP32[data >> 2] = playerPtr; return 1; }',
+        '        if (cmd === 39) { mod.HEAP32[data >> 2] = 0; return 1; }',
+        '        if (cmd === 47) { mod.HEAP32[data >> 2] = 7; return 1; }',
+        '        if (cmd === 51 || cmd === 11 || cmd === 27 || cmd === 35 || cmd === 36 || cmd === 37 || cmd === 44 || cmd === 53 || cmd === 54 || cmd === 67 || cmd === 68 || cmd === 6 || cmd === 8 || cmd === 18 || cmd === 32) return 1;',
+        '        if (cmd === 52 || cmd === 59 || cmd === 61) { mod.HEAP32[data >> 2] = (cmd === 61 ? 2 : 0); return 1; }',
+        '        return 0;',
+        '      }, "iii");',
+        '      var vidPtr = mod.addFunction(function (dataPtr, w, h, pitch) {',
+        '        if (skipVid || !dataPtr) return;',
+        '        sentVid = true;',
+        '        var need = w * h * 4;',
+        '        var ab = vPool.pop();',
+        '        if (!ab || ab.byteLength < need) ab = new ArrayBuffer(need > V_CAP ? need : V_CAP);',
+        '        var out = new Uint32Array(ab);',
+        '        if (pixelFmt === 2) {',
+        '          var u16 = mod.HEAPU16, stride16 = pitch >>> 1, base16 = dataPtr >>> 1, oi = 0;',
+        '          for (var y = 0; y < h; y++) {',
+        '            var rb = base16 + y * stride16;',
+        '            for (var x = 0; x < w; x++) out[oi++] = LUT565[u16[rb + x]];',
+        '          }',
+        '        } else if (pixelFmt === 1) {',
+        '          var u32 = mod.HEAPU32, stride32 = pitch >>> 2, base32 = dataPtr >>> 2, oi2 = 0;',
+        '          for (var y2 = 0; y2 < h; y2++) {',
+        '            var rb2 = base32 + y2 * stride32;',
+        '            for (var x2 = 0; x2 < w; x2++) {',
+        '              var px = u32[rb2 + x2];',
+        '              out[oi2++] = 0xFF000000 | ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >>> 16) & 0xFF);',
+        '            }',
+        '          }',
+        '        } else {',
+        '          var u16z = mod.HEAPU16, strideZ = pitch >>> 1, baseZ = dataPtr >>> 1, oi3 = 0;',
+        '          for (var y3 = 0; y3 < h; y3++) {',
+        '            var rbZ = baseZ + y3 * strideZ;',
+        '            for (var x3 = 0; x3 < w; x3++) {',
+        '              var c15 = u16z[rbZ + x3];',
+        '              out[oi3++] = 0xFF000000 | (((c15 & 31) * 255 / 31 | 0) << 16) | ((((c15 >> 5) & 31) * 255 / 31 | 0) << 8) | (((c15 >> 10) & 31) * 255 / 31 | 0);',
+        '            }',
+        '          }',
+        '        }',
+        '        postMessage({ t: "v", b: ab, w: w, h: h }, [ab]);',
+        '      }, "viiii");',
+        '      var audOnePtr = mod.addFunction(function () {}, "vii");',
+        '      var audBatchPtr = mod.addFunction(function (dataPtr, frames) {',
+        '        if (!audioActive || !dataPtr || frames <= 0) return frames;',
+        '        var ab = aPool.pop() || new ArrayBuffer(16384);',
+        '        var out = new Float32Array(ab);',
+        '        var i16 = mod.HEAP16, base = dataPtr >> 1;',
+        '        var step = (coreSr / hwRate) * drc;',
+        '        var n = 0, p = resPos;',
+        '        while (p < frames && n < 4096) {',
+        '          var idx = p | 0, frac = p - idx;',
+        '          var s0 = idx === 0 ? prevMono : ((i16[base + ((idx - 1) << 1)] + i16[base + ((idx - 1) << 1) + 1]) * 0.0000152587890625);',
+        '          var s1 = (i16[base + (idx << 1)] + i16[base + (idx << 1) + 1]) * 0.0000152587890625;',
+        '          out[n++] = s0 + (s1 - s0) * frac;',
+        '          p += step;',
+        '        }',
+        '        resPos = p - frames; if (resPos < 0) resPos = 0;',
+        '        prevMono = (i16[base + ((frames - 1) << 1)] + i16[base + ((frames - 1) << 1) + 1]) * 0.0000152587890625;',
+        '        if (n > 0) postMessage({ t: "a", b: ab, n: n }, [ab]);',
+        '        else if (aPool.length < 6) aPool.push(ab);',
+        '        return frames;',
+        '      }, "iii");',
+        '      var pollPtr = mod.addFunction(function () {}, "v");',
+        '      var inputPtr = mod.addFunction(function (port, dev, idx, id) {',
+        '        if (port < 2 && dev === 1 && idx === 0) return id === 256 ? masks[port] : ((masks[port] >> id) & 1);',
+        '        return 0;',
+        '      }, "iiiii");',
+        '      mod._retro_set_environment(envPtr);',
+        '      mod._retro_init();',
+        '      mod._retro_set_video_refresh(vidPtr);',
+        '      mod._retro_set_audio_sample(audOnePtr);',
+        '      mod._retro_set_audio_sample_batch(audBatchPtr);',
+        '      mod._retro_set_input_poll(pollPtr);',
+        '      mod._retro_set_input_state(inputPtr);',
+        '      var romPtr = mod._malloc(romU8.length);',
+        '      mod.HEAPU8.set(romU8, romPtr);',
+        '      var pathPtr = strPtr(mod, "/roms/game.sfc");',
+        '      var infoPtr = mod._malloc(16);',
+        '      mod.HEAP32[(infoPtr >> 2) + 0] = pathPtr;',
+        '      mod.HEAP32[(infoPtr >> 2) + 1] = romPtr;',
+        '      mod.HEAP32[(infoPtr >> 2) + 2] = romU8.length;',
+        '      mod.HEAP32[(infoPtr >> 2) + 3] = 0;',
+        '      m.rom = null;',
+        '      var ok = mod._retro_load_game(infoPtr);',
+        '      mod._free(infoPtr);',
+        '      if (!ok) { postMessage({ t: "err", msg: "SNES9x refused ROM" }); return; }',
+        '      var avPtr = mod._malloc(48);',
+        '      mod._retro_get_system_av_info(avPtr);',
+        '      var f64 = new Float64Array(mod.HEAPU8.buffer);',
+        '      var avFps = f64[(avPtr >> 3) + 3];',
+        '      var avSr = f64[(avPtr >> 3) + 4];',
+        '      mod._free(avPtr);',
+        '      if (avFps > 40 && avFps < 80) coreFps = avFps;',
+        '      if (avSr > 16000 && avSr < 96000) coreSr = avSr;',
+        '      ready = true;',
+        '      if (audioActive) { for (var pf = 0; pf < 4; pf++) stepOne(true); }',
+        '      stepOne(false);',
+        '      postMessage({ t: "ready", fps: coreFps });',
+        '    }).catch(function (err) {',
+        '      postMessage({ t: "err", msg: (err && err.message) || "SNES WASM init failed" });',
+        '    });',
+        '  }',
+        '};'
+      ].join('\n');
+
+      var blob = new Blob([snesWorkerCode], { type: 'application/javascript' });
+      var url = URL.createObjectURL(blob);
+      var w = new Worker(url);
+      var settled = false;
+      var inFlight = 0;
+      var lastRaf = 0;
+      var frameAcc = 0;
+      var coreFps = 60.0988;
+
+      var failTimer = null;
+
+      await new Promise(function (resolve, reject) {
+        failTimer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          try { w.terminate(); } catch (_e) {}
+          URL.revokeObjectURL(url);
+          reject(new Error('SNES Worker timeout'));
+        }, 16000);
+
+        w.onerror = function (err) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(failTimer);
+          try { w.terminate(); } catch (_e) {}
+          URL.revokeObjectURL(url);
+          reject(err || new Error('SNES Worker error'));
+        };
+
+        function onRaf(now) {
+          if (latestVideoBuf) {
+            var vb = latestVideoBuf;
+            latestVideoBuf = null;
+            paintVideoBuf(vb, latestW, latestH);
+          }
+          var dt = lastRaf ? Math.min(40, Math.max(0, now - lastRaf)) : 16.6667;
+          lastRaf = now;
+
+          var drc = 1.0;
+          if (!soundMuted && audioCtx && audioCtx.state === 'running') {
+            var targetSamples = hwRate * 0.10;
+            var err = (audioQueueSamples - targetSamples) / (hwRate * 0.35);
+            if (err > 0.012) err = 0.012;
+            else if (err < -0.012) err = -0.012;
+            drc = 1 + err;
+          }
+
+          frameAcc += dt * (coreFps / 1000);
+          if (frameAcc > 2.5) frameAcc = 2.5;
+
+          if (frameAcc >= 0.85 && inFlight < 2) {
+            var extra = 0;
+            if (frameAcc >= 1.85) {
+              extra = 1;
+              frameAcc -= 2;
+            } else {
+              frameAcc -= 1;
+            }
+            inFlight++;
+            w.postMessage({ t: 'step', extra: extra, drc: drc });
+          }
+          requestAnimationFrame(onRaf);
+        }
+
+        w.onmessage = function (ev) {
+          var m = ev.data;
+          if (!m) return;
+          if (m.t === 'err') {
+            if (!settled) {
+              settled = true;
+              clearTimeout(failTimer);
+              try { w.terminate(); } catch (_e) {}
+              URL.revokeObjectURL(url);
+              reject(new Error(m.msg || 'SNES WASM error'));
+            }
+            return;
+          }
+          if (m.t === 'ready') {
+            if (!settled) {
+              settled = true;
+              clearTimeout(failTimer);
+              URL.revokeObjectURL(url);
+              if (m.fps) coreFps = m.fps;
+              returnVideoBuf = function (buf) { w.postMessage({ t: 'rv', b: buf }, [buf]); };
+              returnAudioBuf = function (buf) { w.postMessage({ t: 'ra', b: buf }, [buf]); };
+              syncAudioState = function () {
+                var active = !soundMuted && !!audioCtx && audioCtx.state === 'running';
+                w.postMessage({ t: 'aud', active: active });
+              };
+              inputSink = {
+                unlockAudio: unlockAudio,
+                onButton: function (playerNum, btn, down) {
+                  var code = SNES_RETRO_BTN[btn];
+                  if (code === undefined) return;
+                  w.postMessage({ t: 'btn', p: (playerNum === 2) ? 2 : 1, c: code, d: !!down });
+                }
+              };
+              var SNES_KEY_MAP = {
+                ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+                z: 'B', Z: 'B', x: 'A', X: 'A',
+                a: 'Y', A: 'Y', s: 'X', S: 'X',
+                q: 'L', Q: 'L', e: 'R', E: 'R',
+                Shift: 'SELECT', Enter: 'START'
+              };
+              window.addEventListener('keydown', function (e) {
+                var b = SNES_KEY_MAP[e.key];
+                if (b) { e.preventDefault(); unlockAudio(); inputSink.onButton(1, b, true); }
+              });
+              window.addEventListener('keyup', function (e) {
+                var b = SNES_KEY_MAP[e.key];
+                if (b) { e.preventDefault(); inputSink.onButton(1, b, false); }
+              });
+              window.addEventListener('pagehide', function () {
+                try { w.terminate(); } catch (_e) {}
+                try { if (audioCtx && audioCtx.state !== 'closed') audioCtx.close(); } catch (_e) {}
+              });
+              hideLiteStatus();
+              requestAnimationFrame(onRaf);
+              resolve();
+            }
+            return;
+          }
+          if (m.t === 'v') {
+            if (inFlight > 0) inFlight--;
+            if (latestVideoBuf) w.postMessage({ t: 'rv', b: latestVideoBuf }, [latestVideoBuf]);
+            latestVideoBuf = m.b;
+            latestW = m.w || 256;
+            latestH = m.h || 224;
+            return;
+          }
+          if (m.t === 'v_ack') {
+            if (inFlight > 0) inFlight--;
+            return;
+          }
+          if (m.t === 'a') {
+            pushAudioSamples(m.b, m.n);
+          }
+        };
+
+        var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
+        var romTransfer = romU8.buffer.slice(romU8.byteOffset, romU8.byteOffset + romU8.byteLength);
+        romBytes = null;
+        romU8 = null;
+        w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
+        wasmJs = null;
+      });
+    }
+
+    // ==================== EMULATORJS (GBA / MD / NGP / FALLBACK) ====================
     function startEmulatorJs() {
       hideLiteStatus();
       window.EJS_player = '#game';
@@ -1826,6 +2462,15 @@
     } else if (activeEngine === 'jsnes') {
       startJsnes().catch(function (err) {
         console.warn('JSNES fallback:', err);
+        setLiteStatus(
+          'No se pudo iniciar en Modo Ligero',
+          (err && err.message ? err.message + '. ' : '') + 'Puedes probar a abrirlo con RetroArch o volver al catálogo.',
+          true
+        );
+      });
+    } else if (activeEngine === 'snes9x') {
+      startSnesLite().catch(function (err) {
+        console.warn('SNES9x fallback:', err);
         setLiteStatus(
           'No se pudo iniciar en Modo Ligero',
           (err && err.message ? err.message + '. ' : '') + 'Puedes probar a abrirlo con RetroArch o volver al catálogo.',
