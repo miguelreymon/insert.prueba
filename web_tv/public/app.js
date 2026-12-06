@@ -41,9 +41,9 @@
     { label: 'Super Nintendo', iconKey: 'snes', consoleKey: 'snes' },
     { label: 'Nintendo 64', iconKey: 'n64', consoleKey: 'n64' },
     { label: 'Game Boy', iconKey: 'gb', consoleKey: 'gbc' },
+    { label: 'Arcade', iconKey: 'arcade', consoleKey: 'arcade' },
     { label: 'PS1', iconKey: 'psx', consoleKey: 'psx' },
     { label: 'PS2', iconKey: 'ps2', consoleKey: 'ps2' },
-    { label: 'Arcade', iconKey: 'arcade', consoleKey: 'arcade' },
     { label: 'Switch', iconKey: 'sw1', consoleKey: 'switch' },
     { label: 'Nintendo DS', iconKey: 'ds', consoleKey: 'ds' },
     { label: '3DS', iconKey: '3ds', consoleKey: '3ds' },
@@ -208,7 +208,6 @@
 
   function consoleIconUrl(iconKey) {
     if (!iconKey) return '/assets/img/all.webp';
-    if (iconKey === 'arcade') return '/assets/res/arcade.jpg';
     return `/assets/img/${iconKey}.webp`;
   }
 
@@ -769,7 +768,7 @@
       const isWeb = Boolean(BROWSER_CORES[c.consoleKey]);
       return `
         <button type="button" class="console-tile ${isWeb ? 'playable' : ''}" data-f data-console="${c.consoleKey}">
-          ${isWeb ? '<span class="tile-web-badge">WEB</span>' : ''}
+          ${isWeb ? '<span class="tile-web-badge">Demo</span>' : ''}
           <img src="${consoleIconUrl(c.iconKey)}" alt="${escapeHtml(c.label)}" loading="lazy">
           <strong>${escapeHtml(c.label)}</strong>
         </button>
@@ -1251,7 +1250,7 @@
             <div class="poster-fallback">${escapeHtml(tg.t)}</div>
             ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" fetchpriority="high" decoding="async" class="${cachedOk ? 'loaded' : ''}" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
             <div class="poster-scrim"></div>
-            <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ WEB' : '⭐ PREMIUM'}</span>
+            <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ DEMO' : '⭐ PREMIUM'}</span>
             ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : ''}
             <div class="poster-title">${escapeHtml(tg.t)}</div>
           </button>
@@ -1319,7 +1318,7 @@
           <div class="poster-fallback">${escapeHtml(g.title)}</div>
           ${imgTag}
           <div class="poster-scrim"></div>
-          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ WEB' : '⭐ PREMIUM'}</span>
+          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ DEMO' : '⭐ PREMIUM'}</span>
           ${g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : ''}
           <div class="poster-title">${escapeHtml(g.title)}</div>
         </button>
@@ -1416,7 +1415,7 @@
     const modeChip = $('#hubPlayModeChip');
     if (modeChip) {
       modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
-      modeChip.textContent = isWeb ? '▶ JUGABLE EN NAVEGADOR' : '⭐ REQUIERE PASE PREMIUM';
+      modeChip.textContent = isWeb ? '▶ MODO DEMO' : '⭐ REQUIERE PASE PREMIUM';
     }
 
     const charImg = $('#hubCharImg');
@@ -1445,7 +1444,7 @@
         s: g.description,
         i: g.coverUrl,
         h: g.coverUrl,
-        o: g.webPlayable ? 'WEB' : ''
+        o: g.webPlayable ? 'DEMO' : ''
       }));
     }
 
@@ -2841,20 +2840,6 @@
       state.brightness = Math.max(0.4, Number((state.brightness - 0.1).toFixed(2)));
       applyTheme();
     });
-
-    // Account Modal
-    $('#changeUniverseBtn')?.addEventListener('click', () => {
-      closeModal('accountModal');
-      stopAutoTimers();
-      ensureIntroGifActive(true);
-      $('#mainShell')?.classList.add('hidden');
-      $('#introScreen')?.classList.remove('hidden', 'fading-out');
-      $('#pinStep')?.classList.add('hidden');
-      $('#universeStep')?.classList.remove('hidden');
-      $('#introUniBg')?.classList.add('on');
-      focusInitialElement();
-    });
-    $('#lockSessionBtn')?.addEventListener('click', lockToPinScreen);
 
     // Pads Modal
     $('#regenRoomBtn')?.addEventListener('click', () => connectRealtimeRoom(generateRoomCode()));
