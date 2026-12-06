@@ -1686,6 +1686,7 @@
     $('#navHomeBtn')?.classList.toggle('active', viewName === 'home');
 
     if (viewName !== 'console') {
+      updateRailMagnification(null);
       hubImgQueueToken++;
       if (topFeatTimer) {
         clearInterval(topFeatTimer);
@@ -1758,6 +1759,41 @@
     }
   }
 
+  let activeRailWaveBtn = null;
+
+  function updateRailTipPosition(btn) {
+    const tip = $('#consoleRailTip');
+    if (!tip) return;
+    if (!btn || !btn.isConnected || state.activeView !== 'console') {
+      tip.classList.remove('is-visible');
+      return;
+    }
+    const label = btn.getAttribute('aria-label') || btn.getAttribute('title') || '';
+    if (!label) {
+      tip.classList.remove('is-visible');
+      return;
+    }
+    tip.textContent = label;
+    const rect = btn.getBoundingClientRect();
+    if (rect.height > 0) {
+      tip.style.top = `${Math.round(rect.top + rect.height / 2)}px`;
+    }
+    tip.classList.add('is-visible');
+  }
+
+  function updateRailMagnification(targetBtn) {
+    activeRailWaveBtn = targetBtn || null;
+    const rail = $('#consoleRail');
+    if (!rail) return;
+    const btns = Array.from(rail.querySelectorAll('.rail-btn'));
+    const idx = targetBtn ? btns.indexOf(targetBtn) : -1;
+    btns.forEach((b, i) => {
+      b.classList.toggle('is-rail-peak', i === idx);
+      b.classList.toggle('is-rail-near', idx !== -1 && Math.abs(i - idx) === 1);
+    });
+    updateRailTipPosition(idx !== -1 ? targetBtn : null);
+  }
+
   function renderConsoleRail(activeKey) {
     const rail = $('#consoleRail');
     if (!rail) return;
@@ -1777,13 +1813,35 @@
       </button>
     `).join('');
 
+    updateRailMagnification(null);
+
     rail.querySelector('[data-rail-home]')?.addEventListener('click', () => {
+      updateRailMagnification(null);
       state.currentConsoleKey = null;
       showView('home');
     });
     rail.querySelectorAll('[data-rail-console]').forEach((btn) => {
       btn.addEventListener('click', () => openConsoleHub(btn.dataset.railConsole));
     });
+    rail.querySelectorAll('.rail-btn').forEach((btn) => {
+      btn.addEventListener('mouseenter', () => {
+        document.body.classList.remove('gamepad-mode');
+        updateRailMagnification(btn);
+      });
+    });
+    if (!rail._railBound) {
+      rail._railBound = true;
+      rail.addEventListener('mouseleave', () => {
+        if (document.body.classList.contains('gamepad-mode') && state.focusedEl?.closest('#consoleRail')) {
+          updateRailMagnification(state.focusedEl);
+        } else {
+          updateRailMagnification(null);
+        }
+      });
+      rail.addEventListener('scroll', () => {
+        if (activeRailWaveBtn) updateRailTipPosition(activeRailWaveBtn);
+      }, { passive: true });
+    }
   }
 
   function renderTopFeatured() {
@@ -3186,7 +3244,7 @@
     if (vScroll) {
       const sr = vScroll.getBoundingClientRect();
       const er = el.getBoundingClientRect();
-      const pad = vScroll.classList.contains('cp-rail') ? 24 : Math.max(44, sr.height * 0.08);
+      const pad = vScroll.classList.contains('cp-rail') ? 46 : Math.max(44, sr.height * 0.08);
       let nextTop = vScroll.scrollTop;
       if (er.top < sr.top + pad) {
         nextTop -= (sr.top + pad - er.top);
@@ -3258,6 +3316,11 @@
       if (state.activeView === 'console' && el.closest('#consoleScroll')) {
         state.lastConsoleMainFocus = el;
       }
+      if (el.closest('#consoleRail')) {
+        updateRailMagnification(el);
+      } else {
+        updateRailMagnification(null);
+      }
       if (!skipScroll) {
         if (el.closest('#mainTopBar') && (state.activeView === 'console' || state.activeView === 'challenges')) {
           const pageScroll = state.activeView === 'console' ? $('#consoleScroll') : $('#rps');
@@ -3266,7 +3329,12 @@
           }
         }
         scrollElementIntoViewSnappy(el);
+        if (el.closest('#consoleRail')) {
+          requestAnimationFrame(() => updateRailTipPosition(el));
+        }
       }
+    } else {
+      updateRailMagnification(null);
     }
   }
 
