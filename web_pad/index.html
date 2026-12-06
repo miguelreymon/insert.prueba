@@ -426,7 +426,7 @@ function renderSkin(sys) {
     }
   }
   $('#bs').onclick = e => { snd = !snd; e.currentTarget.setAttribute('aria-pressed', snd); };
-  $('#bc').onclick = () => { camAllow = !camAllow; camErr = false; syncCamera(); };
+  $('#bc').onclick = () => { camAllow = !camAllow; camErr = false; ensureFullscreen(); syncCamera(); };
   $('#bp').onclick = () => {
     releaseAll();
     const note = $('#prNote');
@@ -456,7 +456,10 @@ st.addEventListener('pointerdown', e => { if (e.target.closest('.sb')) return;
   update(); });
 st.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; if (p.s) moveStick(p, e); else if (p.arc) { p.x = e.clientX; p.y = e.clientY; update(); } else { p.b = hit(e.clientX, e.clientY); update(); } });
 ['pointerup', 'pointercancel'].forEach(t => st.addEventListener(t, e => { const p = ptr.get(e.pointerId); if (p && p.s) freeStick(p); ptr.delete(e.pointerId); update(); }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); else wake(); });
+['pointerdown', 'touchend'].forEach(ev => document.addEventListener(ev, () => {
+  if (wantFullscreen && !document.fullscreenElement && !document.webkitFullscreenElement) ensureFullscreen();
+}, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); else ensureFullscreen(); });
 addEventListener('blur', releaseAll);
 addEventListener('keydown', e => { const b = (KEYMAP[THIS_SYS] || KEYMAP.snes)[e.key]; if (b) { e.preventDefault(); keys.add(b); update(); } });
 addEventListener('keyup', e => { const b = (KEYMAP[THIS_SYS] || KEYMAP.snes)[e.key]; if (b) { keys.delete(b); update(); } });
@@ -498,7 +501,22 @@ document.querySelectorAll('#prm [data-prank]').forEach(b => {
 });
 
 /* ================= Cámara frontal en partida ================= */
-let camAllow = true, tvCamWanted = false, camStream = null, camTimer = null, camVideo = null, camCanvas = null, camErr = false;
+let camAllow = true, tvCamWanted = false, camStream = null, camTimer = null, camVideo = null, camCanvas = null, camErr = false, wantFullscreen = false;
+async function ensureFullscreen() {
+  if (!wantFullscreen) return;
+  try {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        try { await req.call(el, { navigationUI: 'hide' }); }
+        catch (_e) { await req.call(el); }
+      }
+    }
+  } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+  wake();
+}
 function syncCamBtn() {
   const b = $('#bc'); if (!b) return;
   b.setAttribute('aria-pressed', camAllow ? 'true' : 'false');
@@ -523,10 +541,11 @@ async function startCamera() {
   try {
     camErr = false;
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15 } }, audio: false });
-    if (!camVideo) { camVideo = document.createElement('video'); camVideo.id = 'camvid'; camVideo.muted = true; camVideo.playsInline = true; camVideo.autoplay = true; document.body.appendChild(camVideo); }
+    if (!camVideo) { camVideo = document.createElement('video'); camVideo.id = 'camvid'; camVideo.muted = true; camVideo.playsInline = true; camVideo.autoplay = true; camVideo.setAttribute('playsinline', ''); camVideo.setAttribute('webkit-playsinline', ''); camVideo.disablePictureInPicture = true; document.body.appendChild(camVideo); }
     if (!camCanvas) { camCanvas = document.createElement('canvas'); camCanvas.width = 144; camCanvas.height = 144; }
     camVideo.srcObject = camStream;
     try { await camVideo.play(); } catch (e) {}
+    ensureFullscreen();
     syncCamBtn(); setLed();
     const ctx = camCanvas.getContext('2d');
     camTimer = setInterval(() => {
@@ -539,7 +558,7 @@ async function startCamera() {
       const b64 = camCanvas.toDataURL('image/jpeg', 0.56).split(',')[1];
       if (b64 && b64.length < 120000) sendMsg({ t: 'cam_frame', img: b64 });
     }, 90);
-  } catch (e) { camErr = true; stopCamera(); setLed(); }
+  } catch (e) { camErr = true; stopCamera(); setLed(); } finally { ensureFullscreen(); }
 }
 function syncCamera() { if (tvCamWanted && camAllow && wsOK && player) startCamera(); else stopCamera(); }
 
@@ -591,9 +610,8 @@ function connect() {
   ws.onclose = () => { wsOK = false; player = 0; tries++; stopCamera(); setLed(); setTimeout(connect, Math.min(tries * 800, 4000)); };
 }
 
-$('#gob').onclick = async () => { $('#go').style.display = 'none';
-  try { await (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement); } catch (e) {}
-  try { await screen.orientation.lock('landscape'); } catch (e) {}
+$('#gob').onclick = async () => { $('#go').style.display = 'none'; wantFullscreen = true;
+  await ensureFullscreen();
   try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   if (vib && CAN_VIB) { try { navigator.vibrate(18); } catch (e) {} }
   wake(); syncCamera(); };

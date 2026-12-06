@@ -56,6 +56,14 @@
         </div>
       </div>
 
+      <div class="kp-guest-wrap">
+        <button type="button" id="guestEnterBtn" class="kp-guest-btn" data-f>
+          <span class="kp-guest-badge">DEMO GRATIS</span>
+          <span class="kp-guest-txt">¿No tienes clave? <strong>Entrar en Modo Invitado</strong></span>
+        </button>
+        <p class="kp-guest-hint">Prueba los juegos demo al instante · Hazte Premium cuando quieras escaneando un QR</p>
+      </div>
+
       <div class="badges" aria-label="Valoración Trustpilot">
         <div class="tp-stars">
           <span class="tp-star">★</span>
@@ -469,25 +477,40 @@
 
   <!-- ========== MODAL MI CUENTA ========== -->
   <div id="accountModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Mi Cuenta">
-    <div class="tv-modal-card">
-      <h2>MI CUENTA</h2>
-      <p class="tv-modal-sub">Sesión protegida por clave exclusiva Smart TV</p>
+    <div class="tv-modal-card acc-modal-card">
+      <div class="acc-head-row">
+        <h2>MI CUENTA</h2>
+        <span id="accPlanBadge" class="acc-plan-badge guest">MODO INVITADO</span>
+      </div>
+      <p id="accModalSub" class="tv-modal-sub">Modo Demo activo · Crea tu pase Premium para desbloquear todo</p>
 
       <div class="acc-box">
         <img id="accAvatarImg" src="/assets/i2/a_mario.webp" alt="">
-        <div>
+        <div class="acc-info-col">
           <strong id="accName">Invitado</strong>
-          <p id="accUniverse">Universo Mario · Acceso concedido</p>
+          <p id="accUniverse">Universo Mario · Modo Demo</p>
+          <p id="accEmailText" class="acc-email hidden"></p>
         </div>
       </div>
 
+      <div id="accPinRow" class="acc-pin-row hidden">
+        <div class="acc-pin-meta">
+          <strong>TU CLAVE DE ACCESO SMART TV</strong>
+          <span>Úsala en la pantalla de inicio para entrar directo desde cualquier tele</span>
+        </div>
+        <div id="accPinDigits" class="acc-pin-digits"></div>
+      </div>
+
       <div class="tv-modal-actions">
+        <button type="button" id="accUpgradeBtn" class="tv-btn-accent" data-f>Hacerme Premium con QR</button>
+        <button type="button" id="accEnterPinBtn" class="tv-btn-dark" data-f>Ya tengo clave</button>
+        <button type="button" id="accLogoutBtn" class="tv-btn-dark hidden" data-f>Cerrar sesión / Cambiar clave</button>
         <button type="button" class="tv-btn-dark" data-close="accountModal" data-f>Cerrar</button>
       </div>
     </div>
   </div>
 
-  <!-- ========== MODAL INFO (PREMIUM / CONTACTO) ========== -->
+  <!-- ========== MODAL INFO (CONTACTO / PRÓXIMAMENTE) ========== -->
   <div id="infoModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="tv-modal-card info-modal-card">
       <img id="infoModalIcon" class="info-modal-ico" src="/assets/img/premium.svg" alt="">
@@ -521,13 +544,44 @@
     </div>
   </div>
 
-  <!-- ========== MODAL CONTENIDO PREMIUM INSERT COINS ========== -->
-  <div id="apkModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="tv-modal-card info-modal-card">
-      <img class="info-modal-ico" src="/assets/img/premium.svg" alt="">
-      <h2>VERSIÓN PREMIUM INSERT COINS</h2>
-      <p id="apkModalText" class="tv-modal-body"></p>
-      <button type="button" id="apkModalCloseBtn" class="tv-btn-accent" data-close="apkModal" data-f>Entendido</button>
+  <!-- ========== MODAL CHECKOUT QR PREMIUM INSERT COINS ========== -->
+  <div id="apkModal" class="tv-modal-backdrop pads-backdrop hidden" role="dialog" aria-modal="true" aria-label="Hazte Premium con QR">
+    <div class="tv-modal-card pk-modal-card">
+      <div class="pk-grid">
+        <div class="pk-info-col">
+          <div class="pk-eyebrow">
+            <img src="/assets/img/premium.svg" alt="">
+            <span>PASE PREMIUM INSERT COINS</span>
+          </div>
+          <h2>DESBLOQUEA TODO EL CATÁLOGO</h2>
+          <p id="apkModalText" class="pk-desc"></p>
+
+          <ul class="pk-benefits">
+            <li>+1.300 juegos y todas las consolas (PS1, N64, Switch, PSP…)</li>
+            <li>Retos globales, Sabotajes, modo Online y Cámara en vivo</li>
+            <li>Creas tu cuenta y recibes tu clave VIP de 5 dígitos al instante</li>
+          </ul>
+
+          <div class="pk-actions">
+            <button type="button" id="checkoutOpenTabBtn" class="tv-btn-accent" data-f>Abrir checkout en navegador</button>
+            <button type="button" id="checkoutQuickDemoBtn" class="tv-btn-dark" data-f>Simular pago ahora (demo)</button>
+            <button type="button" id="apkModalCloseBtn" class="pk-close-link" data-close="apkModal" data-f>Seguir en Modo Demo</button>
+          </div>
+        </div>
+
+        <div class="pk-qr-col">
+          <div class="pk-qr-tag">ESCANEA DESDE TU MÓVIL</div>
+          <div class="qr-box pk-qr-box">
+            <div id="checkoutQrWrap" class="qr-svg pk-qr-svg"></div>
+            <div class="qr-scan-line" aria-hidden="true"></div>
+          </div>
+          <p class="pk-qr-note">Checkout rápido estilo Shopify · Bizum, Tarjeta o Apple Pay (Simulación)</p>
+          <div id="checkoutStatusPill" class="pad-conn-status pk-status" aria-live="polite">
+            <span class="pad-conn-dot"></span>
+            <span id="checkoutStatusText">Esperando pago desde tu móvil…</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

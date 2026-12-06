@@ -479,6 +479,10 @@ app.get('/pad', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public/pad.html'));
 });
 
+app.get('/checkout', (_req, res) => {
+  res.sendFile(path.join(__dirname, 'public/checkout.html'));
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, uptime: Math.round(process.uptime()) });
 });

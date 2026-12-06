@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Insert Coins · Checkout Premium (Simulación)</title>
+  <link rel="icon" type="image/webp" href="/assets/img/logo.webp">
+  <style>
+    @font-face {
+      font-family: 'Dosis';
+      src: url('/fonts/dosis.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Nunito';
+      src: url('/fonts/nunito.ttf') format('truetype');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --tx: #141c2f;
+      --mut: #5c6780;
+      --line: #e2e8f0;
+      --accent: #ff6b1a;
+      --accent-2: #ffb300;
+      --green: #008060;
+      --green-soft: #e8f7f2;
+      --amber-soft: #fff7e6;
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--tx);
+      font-family: 'Nunito', 'Dosis', system-ui, -apple-system, sans-serif;
+      min-height: 100%;
+    }
+
+    .demo-banner {
+      background: #141c2f;
+      color: #ffd166;
+      text-align: center;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .top-header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-link img {
+      height: 30px;
+      width: auto;
+      display: block;
+    }
+
+    .sec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 18px 16px 46px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .context-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: linear-gradient(135deg, #1b2744, #0f172a);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 12px 15px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+
+    .context-pill span.ico {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(255, 179, 0, 0.2);
+      color: #ffd166;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-size: 15px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .step-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 900;
+      font-family: 'Dosis', sans-serif;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--tx);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .ghost-btn {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--tx);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .ghost-btn:hover { background: #eef2f7; }
+
+    .plans {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .plan-opt {
+      position: relative;
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 12px;
+      background: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+
+    .plan-opt.active {
+      border-color: var(--accent);
+      background: #fffaf5;
+      box-shadow: 0 0 0 3px rgba(255, 107, 26, 0.14);
+    }
+
+    .plan-tag {
+      position: absolute;
+      top: -9px;
+      right: 10px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+    }
+
+    .plan-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--mut);
+    }
+
+    .plan-price {
+      margin-top: 4px;
+      font-size: 24px;
+      font-weight: 900;
+      font-family: 'Dosis', sans-serif;
+      color: var(--tx);
+    }
+
+    .plan-price small {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--mut);
+    }
+
+    .plan-note {
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .perks {
+      margin: 12px 0 0;
+      padding: 10px 0 0;
+      border-top: 1px dashed var(--line);
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .perks li::before {
+      content: '✓';
+      color: var(--green);
+      font-weight: 900;
+      margin-right: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 11px;
+    }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #334155;
+    }
+
+    .field input {
+      width: 100%;
+      height: 44px;
+      border-radius: 11px;
+      border: 1.5px solid #cbd5e1;
+      padding: 0 13px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--tx);
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255, 107, 26, 0.15);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .promo-row {
+      display: flex;
+      gap: 8px;
+    }
+    .promo-row input { flex: 1; }
+
+    .promo-msg {
+      margin-top: 7px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .promo-msg.ok { color: var(--green); }
+    .promo-msg.err { color: #dc2626; }
+
+    .pay-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pay-tab {
+      height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: #f8fafc;
+      color: var(--tx);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .pay-tab.active {
+      border-color: var(--tx);
+      background: var(--tx);
+      color: #ffffff;
+    }
+
+    .pay-panel {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 13px;
+    }
+
+    .summary-rows {
+      display: grid;
+      gap: 7px;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--mut);
+      font-weight: 700;
+    }
+
+    .summary-row.discount { color: var(--green); }
+
+    .summary-row.total {
+      border-top: 1px solid var(--line);
+      padding-top: 9px;
+      margin-top: 2px;
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--tx);
+    }
+
+    .pay-btn {
+      width: 100%;
+      height: 52px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #008060, #059669);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 10px 22px rgba(0, 128, 96, 0.25);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .pay-btn:active { transform: scale(0.99); }
+    .pay-btn:disabled { opacity: 0.72; cursor: wait; }
+
+    .err-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 13px;
+      font-weight: 800;
+      display: none;
+    }
+
+    .err-banner.on { display: block; }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .disclaimer {
+      margin: 10px 0 0;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mut);
+    }
+
+    /* Success VIP Pass View */
+    .hidden { display: none !important; }
+
+    .success-hero {
+      text-align: center;
+      padding: 8px 4px 4px;
+    }
+
+    .success-check {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--green);
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 900;
+      display: inline-grid;
+      place-items: center;
+      margin-bottom: 10px;
+      box-shadow: 0 10px 24px rgba(0, 128, 96, 0.28);
+    }
+
+    .vip-pass {
+      margin-top: 14px;
+      border-radius: 20px;
+      padding: 20px 18px;
+      background: linear-gradient(145deg, #141c2f, #090e1a);
+      color: #ffffff;
+      border: 2px solid #ffb300;
+      box-shadow: 0 16px 34px rgba(15, 23, 42, 0.25);
+      text-align: center;
+    }
+
+    .vip-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #ffd166;
+      text-transform: uppercase;
+    }
+
+    .pin-digits {
+      display: flex;
+      justify-content: center;
+      gap: 9px;
+      margin: 14px 0 12px;
+    }
+
+    .pin-digit {
+      width: 48px;
+      height: 58px;
+      border-radius: 13px;
+      background: #ffb300;
+      color: #1c1504;
+      font-family: 'Dosis', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 0 #c78500;
+    }
+
+    .tv-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #86efac;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+
+    .success-actions {
+      display: grid;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-primary-orange {
+      width: 100%;
+      height: 48px;
+      border: 0;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .lookup-box {
+      text-align: center;
+      font-size: 13px;
+      color: var(--mut);
+      font-weight: 700;
+    }
+
+    .lookup-toggle {
+      background: none;
+      border: 0;
+      color: var(--tx);
+      text-decoration: underline;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .lookup-result {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--amber-soft);
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      font-size: 13px;
+      font-weight: 800;
+      display: none;
+    }
+    .lookup-result.on { display: block; }
+  </style>
+</head>
+<body>
+  <div class="demo-banner">MODO SIMULACIÓN · NO SE REALIZA NINGÚN COBRO REAL</div>
+
+  <header class="top-header">
+    <a class="brand-link" href="/">
+      <img src="/assets/img/logo.webp" alt="Insert Coins">
+    </a>
+    <span class="sec-badge">🔒 Checkout rápido</span>
+  </header>
+
+  <main class="wrap">
+    <div id="contextBanner" class="context-pill hidden">
+      <span class="ico">⭐</span>
+      <span id="contextText">Desbloquea todo el catálogo de Insert Coins</span>
+    </div>
+
+    <!-- FORMULARIO DE CHECKOUT -->
+    <section id="checkoutFormWrap">
+      <!-- Paso 1: Plan -->
+      <article class="card">
+        <div class="step-head">
+          <h2 class="step-title"><span class="step-num">1</span> Elige tu Pase Premium</h2>
+        </div>
+
+        <div class="plans">
+          <button type="button" class="plan-opt" data-plan="monthly">
+            <div class="plan-name">Pase Mensual</div>
+            <div class="plan-price">4,99 € <small>/mes</small></div>
+            <div class="plan-note">Cancela cuando quieras</div>
+          </button>
+
+          <button type="button" class="plan-opt active" data-plan="annual">
+            <span class="plan-tag">AHORRA 33%</span>
+            <div class="plan-name">Pase Anual</div>
+            <div class="plan-price">39,99 € <small>/año</small></div>
+            <div class="plan-note">Equivale a 3,33 €/mes</div>
+          </button>
+        </div>
+
+        <ul class="perks">
+          <li>+1.300 juegos y todas las consolas (PS1, N64, Switch, PSP…)</li>
+          <li>Todos los modos de Retos, Sabotajes, Online y Cámara en vivo</li>
+          <li>Recibes al instante tu clave VIP de 5 dígitos para cualquier TV</li>
+        </ul>
+      </article>
+
+      <!-- Paso 2: Tu cuenta -->
+      <article class="card" style="margin-top:14px">
+        <div class="step-head">
+          <h2 class="step-title"><span class="step-num">2</span> Crea tu cuenta</h2>
+          <button type="button" id="fillDemoBtn" class="ghost-btn">Rellenar demo</button>
+        </div>
+
+        <div class="field">
+          <label for="custName">Tu nombre o nick de jugador</label>
+          <input id="custName" type="text" placeholder="Ej: AlexRetro" autocomplete="name">
+        </div>
+
+        <div class="field">
+          <label for="custEmail">Tu email (para guardar y recuperar tu clave)</label>
+          <input id="custEmail" type="email" placeholder="alex@ejemplo.com" autocomplete="email">
+        </div>
+
+        <div class="field" style="margin-top:12px">
+          <label for="promoInput">Código promocional (prueba <kbd>INSERT50</kbd>)</label>
+          <div class="promo-row">
+            <input id="promoInput" type="text" placeholder="INSERT50" autocapitalize="characters">
+            <button type="button" id="applyPromoBtn" class="ghost-btn">Aplicar</button>
+          </div>
+          <div id="promoMsg" class="promo-msg"></div>
+        </div>
+      </article>
+
+      <!-- Paso 3: Pago simulado -->
+      <article class="card" style="margin-top:14px">
+        <div class="step-head">
+          <h2 class="step-title"><span class="step-num">3</span> Pago simulado</h2>
+          <button type="button" id="fillCardBtn" class="ghost-btn">Datos demo</button>
+        </div>
+
+        <div class="pay-tabs">
+          <button type="button" class="pay-tab active" data-method="bizum">Bizum</button>
+          <button type="button" class="pay-tab" data-method="card">Tarjeta</button>
+          <button type="button" class="pay-tab" data-method="wallet">Apple / GPay</button>
+        </div>
+
+        <div id="panelBizum" class="pay-panel">
+          <div class="field">
+            <label for="bizumPhone">Teléfono asociado a Bizum (simulado)</label>
+            <input id="bizumPhone" type="tel" value="612 345 678" placeholder="600 000 000">
+          </div>
+        </div>
+
+        <div id="panelCard" class="pay-panel hidden">
+          <div class="field">
+            <label for="cardNum">Número de tarjeta de prueba</label>
+            <input id="cardNum" type="text" value="4242 •••• •••• 4242" placeholder="4242 4242 4242 4242">
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="cardExp">Caducidad</label>
+              <input id="cardExp" type="text" value="12/29" placeholder="MM/AA">
+            </div>
+            <div class="field">
+              <label for="cardCvc">CVC</label>
+              <input id="cardCvc" type="text" value="123" placeholder="123">
+            </div>
+          </div>
+        </div>
+
+        <div id="panelWallet" class="pay-panel hidden">
+          <div style="font-size:13.5px;font-weight:700;color:#334155;text-align:center;padding:6px 0">
+            Pago exprés en 1 toque con Apple Pay / Google Pay (simulación).
+          </div>
+        </div>
+
+        <div class="summary-rows" style="margin-top:16px">
+          <div class="summary-row">
+            <span id="sumPlanLabel">Insert Coins Premium · Anual</span>
+            <span id="sumBasePrice">39,99 €</span>
+          </div>
+          <div id="sumDiscountRow" class="summary-row discount hidden">
+            <span>Descuento promo (INSERT50 · -50%)</span>
+            <span id="sumDiscountAmt">-20,00 €</span>
+          </div>
+          <div class="summary-row total">
+            <span>Total hoy (simulado)</span>
+            <span id="sumTotalPrice">39,99 €</span>
+          </div>
+        </div>
+
+        <button type="button" id="paySubmitBtn" class="pay-btn">
+          <span id="payBtnText">Pagar 39,99 € y crear clave VIP</span>
+        </button>
+
+        <div id="formErr" class="err-banner"></div>
+        <p class="disclaimer">Entorno de pruebas: no se conecta con ningún banco ni guarda datos bancarios reales.</p>
+      </article>
+    </section>
+
+    <!-- PANTALLA DE ÉXITO + CLAVE VIP -->
+    <section id="successWrap" class="card hidden">
+      <div class="success-hero">
+        <div class="success-check">✓</div>
+        <h1 style="margin:0;font-family:'Dosis',sans-serif;font-size:26px;font-weight:900">¡Cuenta Premium activada!</h1>
+        <p id="successSub" style="margin:6px 0 0;color:var(--mut);font-size:14px;font-weight:700">
+          Ya tienes acceso completo a todos los emuladores, retos y mandos.
+        </p>
+      </div>
+
+      <div class="vip-pass">
+        <div class="vip-label">Tu clave de acceso para la Smart TV</div>
+        <div id="pinDigitsBox" class="pin-digits"></div>
+        <div id="tvSyncPill" class="tv-sync-pill">✓ Desbloqueando tu pantalla TV…</div>
+      </div>
+
+      <div class="success-actions">
+        <button type="button" id="copyPinBtn" class="ghost-btn" style="height:44px;font-size:14px">Copiar mi clave de 5 dígitos</button>
+        <button type="button" id="openTvBtn" class="btn-primary-orange">Entrar ahora en Insert Coins Web TV</button>
+      </div>
+    </section>
+
+    <!-- RECUPERACIÓN DE CLAVE -->
+    <div class="lookup-box">
+      ¿Ya compraste un pase antes?
+      <button type="button" id="toggleLookupBtn" class="lookup-toggle">Recuperar mi clave con email</button>
+      <div id="lookupPanel" class="card hidden" style="margin-top:10px;text-align:left">
+        <div class="field">
+          <label for="lookupEmail">Email de tu compra simulada</label>
+          <div class="promo-row">
+            <input id="lookupEmail" type="email" placeholder="alex@ejemplo.com">
+            <button type="button" id="lookupBtn" class="ghost-btn">Buscar</button>
+          </div>
+        </div>
+        <div id="lookupResult" class="lookup-result"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const SUPABASE_BASE_URL = 'https://jncqbrijyptefsgljwjx.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_sDt_KaaLFQwIRcGOTqjHiA_3WIxRQV3';
+
+      const PLANS = {
+        monthly: { id: 'monthly', label: 'Mensual', fullLabel: 'Insert Coins Premium · Mensual', price: 4.99 },
+        annual: { id: 'annual', label: 'Anual', fullLabel: 'Insert Coins Premium · Anual', price: 39.99 }
+      };
+
+      const qs = new URLSearchParams(location.search);
+      const token = (qs.get('token') || '').trim();
+      const ctx = (qs.get('ctx') || '').trim();
+
+      let selectedPlan = 'annual';
+      let promoApplied = false;
+      let selectedMethod = 'bizum';
+      let createdAccount = null;
+
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+      function formatEur(n) {
+        return n.toFixed(2).replace('.', ',') + ' €';
+      }
+
+      if (ctx) {
+        $('#contextText').textContent = `Desbloquear: ${ctx}`;
+        $('#contextBanner').classList.remove('hidden');
+      }
+
+      function updateSummary() {
+        const plan = PLANS[selectedPlan];
+        const base = plan.price;
+        const discount = promoApplied ? Number((base * 0.5).toFixed(2)) : 0;
+        const total = Math.max(0, Number((base - discount).toFixed(2)));
+
+        $('#sumPlanLabel').textContent = plan.fullLabel;
+        $('#sumBasePrice').textContent = formatEur(base);
+        $('#sumDiscountRow').classList.toggle('hidden', !promoApplied);
+        $('#sumDiscountAmt').textContent = `-${formatEur(discount)}`;
+        $('#sumTotalPrice').textContent = formatEur(total);
+        $('#payBtnText').textContent = `Pagar ${formatEur(total)} y crear clave VIP`;
+      }
+
+      $$('.plan-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedPlan = btn.dataset.plan === 'monthly' ? 'monthly' : 'annual';
+          $$('.plan-opt').forEach((b) => b.classList.toggle('active', b === btn));
+          updateSummary();
+        });
+      });
+
+      $$('.pay-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          selectedMethod = tab.dataset.method || 'bizum';
+          $$('.pay-tab').forEach((t) => t.classList.toggle('active', t === tab));
+          $('#panelBizum').classList.toggle('hidden', selectedMethod !== 'bizum');
+          $('#panelCard').classList.toggle('hidden', selectedMethod !== 'card');
+          $('#panelWallet').classList.toggle('hidden', selectedMethod !== 'wallet');
+        });
+      });
+
+      $('#fillDemoBtn').addEventListener('click', () => {
+        if (!$('#custName').value.trim()) $('#custName').value = 'Jugador Retro';
+        if (!$('#custEmail').value.trim()) $('#custEmail').value = 'retro@insertcoins.demo';
+      });
+
+      $('#fillCardBtn').addEventListener('click', () => {
+        $('#bizumPhone').value = '612 345 678';
+        $('#cardNum').value = '4242 •••• •••• 4242';
+        $('#cardExp').value = '12/29';
+        $('#cardCvc').value = '123';
+      });
+
+      $('#applyPromoBtn').addEventListener('click', () => {
+        const code = $('#promoInput').value.trim().toUpperCase();
+        const msg = $('#promoMsg');
+        if (code === 'INSERT50') {
+          promoApplied = true;
+          msg.textContent = '¡Código INSERT50 aplicado! 50% de descuento simulado.';
+          msg.className = 'promo-msg ok';
+        } else {
+          promoApplied = false;
+          msg.textContent = code ? 'Código no válido. Prueba con INSERT50.' : '';
+          msg.className = 'promo-msg err';
+        }
+        updateSummary();
+      });
+
+      function loadAccounts() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem('ic_accounts') || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_e) {
+          return [];
+        }
+      }
+
+      function generateUniquePin(existing) {
+        const used = new Set(['12344', ...existing.map((a) => String(a.pin || ''))]);
+        for (let i = 0; i < 100; i++) {
+          const candidate = String(10000 + Math.floor(Math.random() * 90000));
+          if (!used.has(candidate)) return candidate;
+        }
+        return '54321';
+      }
+
+      function saveAccount(acc) {
+        const list = loadAccounts().filter((a) => a && a.pin !== acc.pin);
+        list.unshift(acc);
+        try {
+          localStorage.setItem('ic_accounts', JSON.stringify(list.slice(0, 20)));
+          localStorage.setItem('ic_active_pin', acc.pin);
+        } catch (_e) {}
+      }
+
+      function notifyTvSuccess(account) {
+        const payload = { t: 'checkout_success', token, account, ts: Date.now() };
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const bc = new BroadcastChannel('ic_checkout');
+            bc.postMessage(payload);
+            setTimeout(() => bc.close(), 300);
+          }
+        } catch (_e) {}
+
+        if (token) {
+          try {
+            localStorage.setItem(`ic_checkout_evt_${token}`, JSON.stringify(payload));
+          } catch (_e) {}
+
+          try {
+            const wsBase = SUPABASE_BASE_URL.replace(/^https:\/\//i, 'wss://');
+            const ws = new WebSocket(`${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_KEY)}&vsn=1.0.0`);
+            const topic = `realtime:checkout:${token}`;
+            let ref = 1;
+            ws.onopen = () => {
+              ws.send(JSON.stringify({
+                topic,
+                event: 'phx_join',
+                payload: { config: { broadcast: { self: false, ack: true } } },
+                ref: String(ref++)
+              }));
+            };
+            ws.onmessage = (ev) => {
+              let msg;
+              try { msg = JSON.parse(ev.data); } catch (_e) { return; }
+              if (msg.event === 'phx_reply' && msg.topic === topic && msg.payload?.status === 'ok') {
+                ws.send(JSON.stringify({
+                  topic,
+                  event: 'broadcast',
+                  payload: { type: 'broadcast', event: 'checkout_event', payload },
+                  ref: String(ref++)
+                }));
+                setTimeout(() => { try { ws.close(); } catch (_e) {} }, 900);
+              }
+            };
+          } catch (_e) {}
+        }
+      }
+
+      $('#paySubmitBtn').addEventListener('click', () => {
+        const errBox = $('#formErr');
+        errBox.classList.remove('on');
+
+        let name = $('#custName').value.trim();
+        let email = $('#custEmail').value.trim();
+        if (!name) name = 'Socio Insert Coins';
+        if (!email) {
+          errBox.textContent = 'Introduce tu email (o pulsa "Rellenar demo" para probar rápido).';
+          errBox.classList.add('on');
+          $('#custEmail').focus();
+          return;
+        }
+        if (!email.includes('@')) {
+          errBox.textContent = 'Introduce un email válido.';
+          errBox.classList.add('on');
+          $('#custEmail').focus();
+          return;
+        }
+
+        const btn = $('#paySubmitBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span><span>Procesando pago simulado…</span>';
+
+        setTimeout(() => {
+          const plan = PLANS[selectedPlan];
+          const accounts = loadAccounts();
+          const pin = generateUniquePin(accounts);
+          createdAccount = {
+            pin,
+            name,
+            email,
+            plan: plan.id,
+            planLabel: `Pase ${plan.label}`,
+            method: selectedMethod,
+            createdAt: new Date().toISOString()
+          };
+          saveAccount(createdAccount);
+          notifyTvSuccess(createdAccount);
+
+          $('#checkoutFormWrap').classList.add('hidden');
+          $('#successWrap').classList.remove('hidden');
+          $('#successSub').textContent = `Bienvenido, ${name} (${email}). Guarda esta clave para entrar desde cualquier Smart TV.`;
+          $('#pinDigitsBox').innerHTML = pin.split('').map((d) => `<div class="pin-digit">${d}</div>`).join('');
+          $('#tvSyncPill').textContent = token
+            ? '✓ Señal enviada a tu TV · Sesión Premium desbloqueada'
+            : '✓ Cuenta creada · Usa esta clave de 5 dígitos en tu TV';
+        }, 850);
+      });
+
+      $('#copyPinBtn').addEventListener('click', async () => {
+        if (!createdAccount) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(createdAccount.pin);
+          }
+          $('#copyPinBtn').textContent = `✓ Clave ${createdAccount.pin} copiada`;
+        } catch (_e) {
+          $('#copyPinBtn').textContent = `Tu clave es: ${createdAccount.pin}`;
+        }
+      });
+
+      $('#openTvBtn').addEventListener('click', () => {
+        if (createdAccount) {
+          try {
+            sessionStorage.setItem('ic_tv_auth', createdAccount.pin);
+            sessionStorage.setItem('ic_from_play', '1');
+          } catch (_e) {}
+        }
+        location.href = '/';
+      });
+
+      $('#toggleLookupBtn').addEventListener('click', () => {
+        $('#lookupPanel').classList.toggle('hidden');
+      });
+
+      $('#lookupBtn').addEventListener('click', () => {
+        const email = $('#lookupEmail').value.trim().toLowerCase();
+        const res = $('#lookupResult');
+        const accounts = loadAccounts();
+        const found = accounts.find((a) => String(a.email || '').toLowerCase() === email);
+        res.classList.add('on');
+        if (found) {
+          res.textContent = `¡Encontrada! Tu clave VIP para ${found.name} es: ${found.pin}`;
+        } else {
+          res.textContent = 'No hay ninguna compra simulada con ese email en este dispositivo (clave demo VIP clásica: 12344).';
+        }
+      });
+
+      updateSummary();
+    })();
+  </script>
+</body>
+</html>

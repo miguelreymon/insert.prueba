@@ -93,6 +93,8 @@ test('validate play.html, pad.html, web_pad and app.js syntax + WasmBoy 0.7.1 & 
     assert.equal(src.includes('/assets/memes/dance.gif'), true, `${name} missing dance meme GIF`);
     assert.equal(src.includes('/assets/memes/spit.gif'), true, `${name} missing spit meme GIF`);
     assert.equal(src.includes('data-prank="water_bucket"'), false, `${name} still has old emoji pranks`);
+    assert.equal(src.includes('ensureFullscreen'), true, `${name} missing ensureFullscreen camera guard`);
+    assert.equal(src.includes('webkit-playsinline'), true, `${name} missing webkit-playsinline on camVideo`);
     if (name === 'web_tv/public/pad.html') {
       assert.equal(src.includes('id="whFocusBtn"'), true, `${name} missing #whFocusBtn`);
       assert.equal(src.includes('id="whUnfocusBtn"'), true, `${name} missing #whUnfocusBtn`);

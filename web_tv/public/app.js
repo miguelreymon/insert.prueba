@@ -499,8 +499,22 @@
   const savedUniverseName = localStorage.getItem('ic_universe');
   const initialUniverse = UNIVERSES.find((u) => u.name === savedUniverseName) || UNIVERSES[0];
 
+  const CURATED_DEMO_SLUGS = new Set([
+    'super-mario-bros-3',
+    'super-mario-bros',
+    'super-mario-world',
+    'super-mario-land',
+    'donkey-kong-country',
+    'sonic-the-hedgehog',
+    'sonic-the-hedgehog-2',
+    'metal-slug',
+    'metroid'
+  ]);
+
   const state = {
     authenticated: false,
+    isPremium: false,
+    account: null,
     pinCode: '',
     pinLockedInput: false,
     universe: initialUniverse,
@@ -514,6 +528,7 @@
     dashboardData: null,
     consolesByKey: new Map(),
     games: [],
+    demoGameIds: new Set(),
     supabaseConnected: null,
     consoleFilterMode: 'all',
     consoleSearchQuery: '',
@@ -525,7 +540,9 @@
     roomCode: '',
     padSys: 'snes',
     players: new Map(),
-    focusedEl: null
+    focusedEl: null,
+    checkoutToken: '',
+    checkoutContext: ''
   };
 
   let retosAutoTimer = null;
@@ -673,7 +690,83 @@
     }
   }
 
-  // ==================== INTRO PIN (ÚNICO: 12344) ====================
+  // ==================== FREEMIUM / CUENTAS / DEMO HELPERS ====================
+  function getBaseOrigin() {
+    if (location.origin && location.origin !== 'null') return location.origin;
+    const proto = location.protocol || 'https:';
+    const host = location.host || 'localhost';
+    return `${proto}//${host}`;
+  }
+
+  function loadSavedAccounts() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('ic_accounts') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function saveAccountRecord(account) {
+    if (!account || !account.pin) return;
+    const list = loadSavedAccounts().filter((a) => a && a.pin !== account.pin);
+    list.unshift(account);
+    try {
+      localStorage.setItem('ic_accounts', JSON.stringify(list.slice(0, 20)));
+      localStorage.setItem('ic_active_pin', account.pin);
+    } catch (_e) {}
+  }
+
+  function findAccountByPin(pin) {
+    const clean = String(pin || '').trim();
+    if (!clean) return null;
+    if (clean === UNIQUE_PIN) {
+      return {
+        pin: UNIQUE_PIN,
+        name: 'Socio VIP',
+        email: 'vip@insertcoins.es',
+        plan: 'vip',
+        planLabel: 'Pase VIP Smart TV'
+      };
+    }
+    const found = loadSavedAccounts().find((a) => a && String(a.pin) === clean);
+    return found || null;
+  }
+
+  function rebuildDemoGameIds() {
+    const next = new Set();
+    const perConsoleCounts = new Map();
+
+    for (const g of state.games) {
+      if (!g || !g.webPlayable) continue;
+      const slugKey = String(g.slug || g.id || '').toLowerCase();
+      const normTitle = normalizeMatchTitle(g.title);
+      const isCurated = CURATED_DEMO_SLUGS.has(slugKey) ||
+        CURATED_DEMO_SLUGS.has(normTitle.replace(/\s+/g, '-'));
+
+      const cnt = perConsoleCounts.get(g.consoleKey) || 0;
+      if (isCurated || cnt < 3) {
+        next.add(g.id);
+        if (!isCurated) perConsoleCounts.set(g.consoleKey, cnt + 1);
+      }
+    }
+    state.demoGameIds = next;
+  }
+
+  function isGameDemo(game) {
+    if (!game || !game.webPlayable) return false;
+    if (state.demoGameIds.has(game.id)) return true;
+    const slugKey = String(game.slug || game.id || '').toLowerCase();
+    const normSlug = normalizeMatchTitle(game.title).replace(/\s+/g, '-');
+    return CURATED_DEMO_SLUGS.has(slugKey) || CURATED_DEMO_SLUGS.has(normSlug);
+  }
+
+  function isGamePlayableNow(game) {
+    if (!game || !game.webPlayable) return false;
+    return state.isPremium || isGameDemo(game);
+  }
+
+  // ==================== INTRO PIN & MODO INVITADO ====================
   function renderPinSlots() {
     const slots = $$('#pinDots .kp-slot');
     slots.forEach((slot, idx) => {
@@ -698,8 +791,9 @@
     const kp = $('#kpCard');
     const lbl = $('#kpLabel');
     const code = $('#pinDots');
+    const account = findAccountByPin(pin);
 
-    if (pin !== UNIQUE_PIN) {
+    if (!account) {
       state.pinLockedInput = true;
       kp?.classList.remove('ok');
       kp?.classList.add('err');
@@ -717,13 +811,16 @@
 
     state.pinLockedInput = true;
     state.authenticated = true;
+    state.isPremium = true;
+    state.account = account;
     try {
-      sessionStorage.setItem('ic_tv_auth', UNIQUE_PIN);
+      sessionStorage.setItem('ic_tv_auth', account.pin);
+      localStorage.setItem('ic_active_pin', account.pin);
     } catch (_e) {}
 
     kp?.classList.remove('err');
     kp?.classList.add('ok');
-    if (lbl) lbl.textContent = 'ACCESO CONCEDIDO';
+    if (lbl) lbl.textContent = `BIENVENIDO · ${account.name.toUpperCase()}`;
 
     setTimeout(() => {
       state.pinLockedInput = false;
@@ -732,6 +829,20 @@
       $('#introUniBg')?.classList.add('on');
       focusInitialElement();
     }, 220);
+  }
+
+  function enterAsGuest() {
+    if (state.pinLockedInput) return;
+    state.authenticated = true;
+    state.isPremium = false;
+    state.account = null;
+    try {
+      sessionStorage.setItem('ic_tv_auth', 'guest');
+    } catch (_e) {}
+    $('#pinStep')?.classList.add('hidden');
+    $('#universeStep')?.classList.remove('hidden');
+    $('#introUniBg')?.classList.add('on');
+    focusInitialElement();
   }
 
   function handlePinKey(key) {
@@ -802,6 +913,8 @@
 
   function lockToPinScreen() {
     state.authenticated = false;
+    state.isPremium = false;
+    state.account = null;
     try {
       sessionStorage.removeItem('ic_tv_auth');
       sessionStorage.removeItem('ic_from_play');
@@ -867,19 +980,78 @@
   function renderUniverseUI() {
     const u = state.universe || UNIVERSES[0];
     const avatarUrl = `/assets/i2/a_${u.avatarKey}.webp`;
+    const isPrem = Boolean(state.isPremium);
+    const acc = state.account;
+
     const heroAvatar = $('#heroAvatarImg');
     const heroName = $('#heroUsername');
     const heroSub = $('#heroSub');
+    const heroBtn = $('#heroAccountBtn');
+    const navPremLabel = $('#navPremiumBtn span');
+
     const accAvatar = $('#accAvatarImg');
     const accName = $('#accName');
     const accUni = $('#accUniverse');
+    const accPlanBadge = $('#accPlanBadge');
+    const accModalSub = $('#accModalSub');
+    const accEmailText = $('#accEmailText');
+    const accPinRow = $('#accPinRow');
+    const accPinDigits = $('#accPinDigits');
+    const accUpgradeBtn = $('#accUpgradeBtn');
+    const accEnterPinBtn = $('#accEnterPinBtn');
+    const accLogoutBtn = $('#accLogoutBtn');
 
     if (heroAvatar) heroAvatar.src = avatarUrl;
-    if (heroName) heroName.textContent = 'Invitado';
-    if (heroSub) heroSub.textContent = `Universo ${u.name} · ${u.subtitle}`;
     if (accAvatar) accAvatar.src = avatarUrl;
-    if (accName) accName.textContent = 'Invitado';
-    if (accUni) accUni.textContent = `Universo ${u.name} · Clave Smart TV activa`;
+
+    if (isPrem) {
+      const displayName = acc?.name || 'Socio VIP';
+      const planLabel = acc?.planLabel || 'Pase Premium Activo';
+      if (heroName) heroName.textContent = displayName;
+      if (heroSub) heroSub.textContent = `Universo ${u.name} · ${planLabel}`;
+      if (heroBtn) heroBtn.textContent = 'Mi Cuenta VIP';
+      if (navPremLabel) navPremLabel.textContent = 'PREMIUM ✓';
+
+      if (accName) accName.textContent = displayName;
+      if (accUni) accUni.textContent = `Universo ${u.name} · Catálogo completo desbloqueado`;
+      if (accPlanBadge) {
+        accPlanBadge.className = 'acc-plan-badge premium';
+        accPlanBadge.textContent = planLabel.toUpperCase();
+      }
+      if (accModalSub) accModalSub.textContent = 'Tu cuenta Premium está activa en esta Smart TV';
+      if (accEmailText) {
+        accEmailText.textContent = acc?.email || '';
+        accEmailText.classList.toggle('hidden', !acc?.email);
+      }
+      if (accPinRow) accPinRow.classList.remove('hidden');
+      if (accPinDigits && acc?.pin) {
+        accPinDigits.innerHTML = String(acc.pin)
+          .split('')
+          .map((d) => `<span class="acc-pin-digit">${escapeHtml(d)}</span>`)
+          .join('');
+      }
+      accUpgradeBtn?.classList.add('hidden');
+      accEnterPinBtn?.classList.add('hidden');
+      accLogoutBtn?.classList.remove('hidden');
+    } else {
+      if (heroName) heroName.textContent = 'Invitado';
+      if (heroSub) heroSub.textContent = `Universo ${u.name} · Modo Demo gratis`;
+      if (heroBtn) heroBtn.textContent = 'Hazte Premium';
+      if (navPremLabel) navPremLabel.textContent = 'HAZTE PREMIUM';
+
+      if (accName) accName.textContent = 'Invitado';
+      if (accUni) accUni.textContent = `Universo ${u.name} · Jugando en Modo Demo`;
+      if (accPlanBadge) {
+        accPlanBadge.className = 'acc-plan-badge guest';
+        accPlanBadge.textContent = 'MODO INVITADO';
+      }
+      if (accModalSub) accModalSub.textContent = 'Prueba los juegos demo gratis o crea tu pase Premium con QR';
+      accEmailText?.classList.add('hidden');
+      accPinRow?.classList.add('hidden');
+      accUpgradeBtn?.classList.remove('hidden');
+      accEnterPinBtn?.classList.remove('hidden');
+      accLogoutBtn?.classList.add('hidden');
+    }
   }
 
   // ==================== RECENT GAMES (SEGUIR JUGANDO) ====================
@@ -974,8 +1146,10 @@
         const entry = entries[Number(row.dataset.recentIdx)];
         if (!entry) return;
         const match = (entry.id && state.games.find((g) => g.id === entry.id)) || findSupabaseGameMatch(entry.title, entry.consoleKey);
-        if (match && match.webPlayable) {
+        if (match && isGamePlayableNow(match)) {
           openLaunchOverlay(match);
+        } else if (match && match.webPlayable && !state.isPremium) {
+          openApkNotice(match.system, match.title);
         } else if (entry.consoleKey) {
           openConsoleHub(entry.consoleKey);
         }
@@ -1089,12 +1263,17 @@
     listEl.innerHTML = items.map((x, i) => {
       const m = RETOS_MODES.find((mode) => mode.id === x.m) || RETOS_MODES[0];
       const acIdx = RETOS_ACTIVE.indexOf(x);
+      const match = findSupabaseGameMatch(x.gt, x.c);
+      const isFreeDemo = state.isPremium || (x.c === 'nes' && /super mario bros\.?\s*3/i.test(x.gt)) || (match && isGamePlayableNow(match));
+      const lockChip = state.isPremium
+        ? ''
+        : (isFreeDemo ? '<span class="rp-rk-demo">▶ DEMO</span>' : '<span class="rp-rk-lock">🔒 PREMIUM</span>');
       return `
         <button type="button" class="rp-row" data-f data-ac="${acIdx}" style="--i:${i};--rc:${m.c}">
           ${retosAvHtml(m.av, 88)}
           <div class="rp-ri">
             <div class="rp-rt">${escapeHtml(x.n)}</div>
-            <div class="rp-rm"><span class="rp-rk">${escapeHtml(m.n)}</span>${escapeHtml(x.gt)}</div>
+            <div class="rp-rm"><span class="rp-rk">${escapeHtml(m.n)}</span>${escapeHtml(x.gt)}${lockChip}</div>
             <div class="rp-rm" style="margin-top:calc(3 * var(--u))">${escapeHtml(x.meta)}</div>
           </div>
           <div class="rp-rr"><b>${escapeHtml(x.left)}</b><span>${x.p} jugadores</span></div>
@@ -1109,8 +1288,13 @@
     const match = (isSmb3 && state.games.find((g) => g.id === 'super-mario-bros-3'))
       || findSupabaseGameMatch(title, conKey);
 
-    if (match && match.webPlayable) {
+    if (match && isGamePlayableNow(match)) {
       openLaunchOverlay(match, isSmb3 ? { sabotage: true } : undefined);
+      return;
+    }
+
+    if (match && match.webPlayable && !state.isPremium) {
+      openApkNotice(match.system, match.title);
       return;
     }
 
@@ -1301,9 +1485,14 @@
     el.innerHTML = CAROUSEL_CONSOLES.map((c) => {
       const isSeries = Boolean(c.isSeries || getSeriesConfig(c.consoleKey));
       const isWeb = !isSeries && Boolean(BROWSER_CORES[c.consoleKey]);
-      const badgeHtml = isSeries
-        ? '<span class="tile-web-badge tile-series-badge">Serie</span>'
-        : (isWeb ? '<span class="tile-web-badge">Demo</span>' : '');
+      let badgeHtml = '';
+      if (isSeries) {
+        badgeHtml = '<span class="tile-web-badge tile-series-badge">Serie</span>';
+      } else if (isWeb) {
+        badgeHtml = `<span class="tile-web-badge">${state.isPremium ? 'Web TV' : 'Demo'}</span>`;
+      } else if (!state.isPremium) {
+        badgeHtml = '<span class="tile-web-badge tile-lock-badge">🔒 VIP</span>';
+      }
       return `
         <button type="button" class="console-tile ${isWeb ? 'playable' : ''} ${isSeries ? 'series-tile' : ''}" data-f data-console="${c.consoleKey}">
           ${badgeHtml}
@@ -1450,6 +1639,7 @@
       });
 
       state.supabaseConnected = true;
+      rebuildDemoGameIds();
       if (dot) dot.className = 'gc-dot ok';
       if (lblEl) lblEl.textContent = 'JUEGOS';
       animateGamesCounter(state.games.length);
@@ -1689,7 +1879,7 @@
     if (!topGame) return;
     const match = (topGame.id && state.games.find((g) => g.id === topGame.id))
       || findSupabaseGameMatch(topGame.t, getSeriesConfig(state.currentConsoleKey) ? null : state.currentConsoleKey);
-    if (match && match.webPlayable) {
+    if (match && isGamePlayableNow(match)) {
       openLaunchOverlay(match);
     } else if (match) {
       openApkNotice(match.system, match.title);
@@ -1817,7 +2007,9 @@
     grid.innerHTML = games.slice(0, 4).map((tg, idx) => {
       const cov = resolveAssetUrl(tg.i_asset || tg.i || '');
       const match = (tg.id && state.games.find((g) => g.id === tg.id)) || findSupabaseGameMatch(tg.t, isSeries ? null : consoleKey);
-      const isWeb = Boolean(match && match.webPlayable);
+      const isPlayable = isGamePlayableNow(match);
+      const pillClass = isPlayable ? 'web' : 'locked';
+      const pillText = isPlayable ? (state.isPremium ? '▶ JUGAR' : '▶ DEMO') : '🔒 PREMIUM';
       const cachedOk = cov && coverPreloadCache.get(cov) === 'ok';
       const sysBadge = isSeries && tg.o ? `<div class="poster-badge"><small>CONSOLA</small><b>${escapeHtml(formatSystemShort(tg.o))}</b></div>` : '';
       return `
@@ -1827,7 +2019,7 @@
             <div class="poster-fallback">${escapeHtml(tg.t)}</div>
             ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" fetchpriority="high" decoding="async" class="${cachedOk ? 'loaded' : ''}" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
             <div class="poster-scrim"></div>
-            <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ DEMO' : '⭐ PREMIUM'}</span>
+            <span class="poster-mode-pill ${pillClass}">${pillText}</span>
             ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : sysBadge}
             <div class="poster-title">${escapeHtml(tg.t)}</div>
           </button>
@@ -1853,7 +2045,7 @@
     let list = allConsoleGames;
 
     if (state.consoleFilterMode === 'playable') {
-      list = list.filter((g) => g.webPlayable);
+      list = list.filter((g) => isGamePlayableNow(g));
     }
     if (q) {
       list = list.filter((g) =>
@@ -1895,12 +2087,15 @@
       const badgeHtml = isSeries
         ? `<div class="poster-badge"><small>CONSOLA</small><b>${escapeHtml(formatSystemShort(g.system))}</b></div>`
         : (g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : '');
+      const isPlayable = isGamePlayableNow(g);
+      const pillClass = isPlayable ? 'web' : 'locked';
+      const pillText = isPlayable ? (state.isPremium ? '▶ JUGAR' : '▶ DEMO') : '🔒 PREMIUM';
       return `
         <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-game-id="${escapeHtml(g.id)}" data-game-idx="${idx}">
           <div class="poster-fallback">${escapeHtml(g.title)}</div>
           ${imgTag}
           <div class="poster-scrim"></div>
-          <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ DEMO' : '⭐ PREMIUM'}</span>
+          <span class="poster-mode-pill ${pillClass}">${pillText}</span>
           ${badgeHtml}
           <div class="poster-title">${escapeHtml(g.title)}</div>
         </button>
@@ -1913,7 +2108,7 @@
       card.onclick = () => {
         const g = shown.find((item) => item.id === card.dataset.gameId) || shown[Number(card.dataset.gameIdx)];
         if (!g) return;
-        if (g.webPlayable) {
+        if (isGamePlayableNow(g)) {
           openLaunchOverlay(g);
         } else {
           openApkNotice(g.system, g.title);
@@ -1944,6 +2139,9 @@
     if (searchInp) searchInp.value = '';
     $$('[data-console-filter]').forEach((chip) => {
       chip.classList.toggle('active', chip.dataset.consoleFilter === 'all');
+      if (chip.dataset.consoleFilter === 'playable') {
+        chip.textContent = state.isPremium ? '▶ Jugables ahora' : '▶ Juegos demo';
+      }
     });
 
     const seriesCfg = getSeriesConfig(consoleKey);
@@ -2004,9 +2202,12 @@
       if (seriesCfg) {
         modeChip.className = 'cp-mode-chip series';
         modeChip.textContent = '🎬 SERIE · MULTI-EMULADOR';
+      } else if (isWeb && state.isPremium) {
+        modeChip.className = 'cp-mode-chip web';
+        modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
       } else {
         modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
-        modeChip.textContent = isWeb ? '▶ MODO DEMO' : '⭐ REQUIERE PASE PREMIUM';
+        modeChip.textContent = isWeb ? '▶ MODO DEMO GRATIS' : '🔒 SOLO PASE PREMIUM';
       }
     }
 
@@ -2056,6 +2257,7 @@
 
   function closeModal(id) {
     $(`#${id}`)?.classList.add('hidden');
+    if (id === 'apkModal') stopCheckoutListener();
     focusInitialElement();
   }
 
@@ -2075,6 +2277,7 @@
     $('#drawerBackdrop')?.classList.add('hidden');
     $('#settingsDrawer')?.classList.add('hidden');
     $('#rpd')?.classList.remove('on');
+    stopCheckoutListener();
     ['accountModal', 'infoModal', 'padsModal', 'apkModal', 'launchOverlay'].forEach((id) => {
       $(`#${id}`)?.classList.add('hidden');
     });
@@ -2099,11 +2302,194 @@
     openModal('infoModal');
   }
 
+  // ==================== CHECKOUT QR + REALTIME SYNC ====================
+  let checkoutWs = null;
+  let checkoutBc = null;
+  let checkoutPollTimer = null;
+  let checkoutHbTimer = null;
+  let checkoutStorageHandler = null;
+  let checkoutSuccessCloseTimer = null;
+
+  function stopCheckoutListener() {
+    if (checkoutSuccessCloseTimer) { clearTimeout(checkoutSuccessCloseTimer); checkoutSuccessCloseTimer = null; }
+    if (checkoutPollTimer) { clearInterval(checkoutPollTimer); checkoutPollTimer = null; }
+    if (checkoutHbTimer) { clearInterval(checkoutHbTimer); checkoutHbTimer = null; }
+    if (checkoutWs) { try { checkoutWs.close(); } catch (_e) {} checkoutWs = null; }
+    if (checkoutBc) { try { checkoutBc.close(); } catch (_e) {} checkoutBc = null; }
+    if (checkoutStorageHandler && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('storage', checkoutStorageHandler);
+      checkoutStorageHandler = null;
+    }
+  }
+
+  function generateCheckoutToken() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let out = 'CHK';
+    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function getCheckoutUrl() {
+    const qs = new URLSearchParams({ token: state.checkoutToken || generateCheckoutToken() });
+    if (state.checkoutContext) qs.set('ctx', state.checkoutContext.slice(0, 48));
+    return `${getBaseOrigin()}/checkout?${qs.toString()}`;
+  }
+
+  function applyCheckoutSuccess(account) {
+    if (!account || !account.pin) return;
+    stopCheckoutListener();
+    saveAccountRecord(account);
+    state.authenticated = true;
+    state.isPremium = true;
+    state.account = account;
+    try {
+      sessionStorage.setItem('ic_tv_auth', account.pin);
+    } catch (_e) {}
+
+    const pill = $('#checkoutStatusPill');
+    const txt = $('#checkoutStatusText');
+    if (pill) pill.classList.add('connected');
+    if (txt) txt.textContent = `✓ ¡Cuenta activada! Tu clave TV es ${account.pin}`;
+
+    renderUniverseUI();
+    renderCarousel();
+    if (state.activeView === 'challenges') renderChallengesScreen();
+    if (state.activeView === 'console' && state.currentConsoleKey) {
+      renderTopLibrary(state.currentConsoleKey);
+      renderConsoleGamesGrid(state.currentConsoleKey);
+      const isWeb = !getSeriesConfig(state.currentConsoleKey) && Boolean(BROWSER_CORES[state.currentConsoleKey]);
+      const modeChip = $('#hubPlayModeChip');
+      if (modeChip && isWeb) {
+        modeChip.className = 'cp-mode-chip web';
+        modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
+      }
+      $$('[data-console-filter]').forEach((chip) => {
+        if (chip.dataset.consoleFilter === 'playable') chip.textContent = '▶ Jugables ahora';
+      });
+    }
+
+    checkoutSuccessCloseTimer = setTimeout(() => {
+      if (!$('#apkModal')?.classList.contains('hidden')) {
+        closeModal('apkModal');
+        renderUniverseUI();
+        openModal('accountModal');
+      }
+    }, 950);
+  }
+
+  function simulateInstantCheckout() {
+    const existing = loadSavedAccounts();
+    const used = new Set(['12344', ...existing.map((a) => String(a.pin || ''))]);
+    let pin = '72419';
+    for (let i = 0; i < 100; i++) {
+      const c = String(10000 + Math.floor(Math.random() * 90000));
+      if (!used.has(c)) { pin = c; break; }
+    }
+    const account = {
+      pin,
+      name: 'Jugador Demo VIP',
+      email: 'demo@insertcoins.es',
+      plan: 'annual',
+      planLabel: 'Pase Anual (Demo)',
+      createdAt: new Date().toISOString()
+    };
+    applyCheckoutSuccess(account);
+  }
+
+  function startCheckoutListener(token) {
+    stopCheckoutListener();
+    state.checkoutToken = token;
+
+    const handlePayload = (payload) => {
+      if (!payload || payload.t !== 'checkout_success') return;
+      if (payload.token && payload.token !== token) return;
+      if (payload.account) applyCheckoutSuccess(payload.account);
+    };
+
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        checkoutBc = new BroadcastChannel('ic_checkout');
+        checkoutBc.onmessage = (ev) => handlePayload(ev?.data);
+      }
+    } catch (_e) {}
+
+    try {
+      const storageKey = `ic_checkout_evt_${token}`;
+      checkoutStorageHandler = (ev) => {
+        if (ev && ev.key === storageKey && ev.newValue) {
+          try { handlePayload(JSON.parse(ev.newValue)); } catch (_e) {}
+        }
+      };
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('storage', checkoutStorageHandler);
+      }
+      checkoutPollTimer = setInterval(() => {
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw) handlePayload(JSON.parse(raw));
+        } catch (_e) {}
+      }, 900);
+    } catch (_e) {}
+
+    try {
+      const wsBase = SUPABASE_BASE_URL.replace(/^https:\/\//i, 'wss://');
+      const sock = new WebSocket(`${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_KEY)}&vsn=1.0.0`);
+      checkoutWs = sock;
+      const topic = `realtime:checkout:${token}`;
+      let ref = 1;
+      sock.onopen = () => {
+        if (checkoutWs !== sock) return;
+        sock.send(JSON.stringify({
+          topic,
+          event: 'phx_join',
+          payload: { config: { broadcast: { self: false, ack: false } } },
+          ref: String(ref++)
+        }));
+        checkoutHbTimer = setInterval(() => {
+          if (sock.readyState === 1) {
+            sock.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: `chk_hb_${ref++}` }));
+          }
+        }, 20000);
+      };
+      sock.onmessage = (e) => {
+        if (checkoutWs !== sock) return;
+        let msg;
+        try { msg = JSON.parse(e.data); } catch (_err) { return; }
+        if (msg.event === 'broadcast' && msg.payload?.event === 'checkout_event') {
+          handlePayload(msg.payload.payload);
+        }
+      };
+    } catch (_e) {}
+  }
+
   function openApkNotice(systemName, gameTitle) {
     const textEl = $('#apkModalText');
+    const cleanSys = systemName || 'Insert Coins';
+    const cleanTitle = gameTitle || cleanSys;
+    state.checkoutContext = cleanTitle === cleanSys ? cleanSys : `${cleanTitle} (${cleanSys})`;
+
     if (textEl) {
-      textEl.innerHTML = `Para jugar a <strong>${escapeHtml(gameTitle || systemName)}</strong> (${escapeHtml(systemName)}) y acceder a estos emuladores y juegos necesitas la <strong>versión Premium de Insert Coins</strong>.<br><br>¡Consigue tu pase Premium para desbloquear todo el catálogo!`;
+      if (!state.isPremium) {
+        textEl.innerHTML = `Estás en <strong>Modo Invitado</strong>. Escanea el código QR con tu móvil para crear tu cuenta Premium y desbloquear <strong>${escapeHtml(cleanTitle)}</strong> (${escapeHtml(cleanSys)}) y todo el catálogo al instante.`;
+      } else {
+        textEl.innerHTML = `<strong>${escapeHtml(cleanTitle)}</strong> (${escapeHtml(cleanSys)}) está disponible en la edición completa. Puedes gestionar o ampliar tu pase desde el checkout móvil.`;
+      }
     }
+
+    const token = generateCheckoutToken();
+    startCheckoutListener(token);
+
+    const qrWrap = $('#checkoutQrWrap');
+    const url = getCheckoutUrl();
+    if (qrWrap && window.InsertCoinsQR) {
+      qrWrap.innerHTML = window.InsertCoinsQR.renderSvg(url, { margin: 2 });
+    }
+
+    const pill = $('#checkoutStatusPill');
+    const txt = $('#checkoutStatusText');
+    if (pill) pill.classList.remove('connected');
+    if (txt) txt.textContent = 'Esperando pago desde tu móvil…';
+
     openModal('apkModal');
   }
 
@@ -2188,15 +2574,17 @@
     if (rtHbTimer) { clearInterval(rtHbTimer); rtHbTimer = null; }
     if (padPruneTimer) { clearInterval(padPruneTimer); padPruneTimer = null; }
     if (rtWs) { try { rtWs.close(); } catch (_e) {} rtWs = null; }
+    stopCheckoutListener();
     stopAutoTimers();
     rtConnected = false;
     state.games = [];
+    state.demoGameIds = new Set();
     state.dashboardData = null;
     state.consolesByKey.clear();
     state.players.clear();
     state.selectedGame = null;
     state.topFeatGames = [];
-    ['#hubGamesGrid', '#hubTopLibGrid', '#hubTopListRows', '#consoleCarousel', '#consoleRail', '#universeGrid', '#qrSvgWrap', '#recentGamesList', '#retosList'].forEach((sel) => {
+    ['#hubGamesGrid', '#hubTopLibGrid', '#hubTopListRows', '#consoleCarousel', '#consoleRail', '#universeGrid', '#qrSvgWrap', '#checkoutQrWrap', '#recentGamesList', '#retosList'].forEach((sel) => {
       const el = $(sel);
       if (el) el.innerHTML = '';
     });
@@ -2220,7 +2608,7 @@
 
   async function openLaunchOverlay(game, opts) {
     if (!state.authenticated || !game) return;
-    if (!game.webPlayable) {
+    if (!isGamePlayableNow(game)) {
       openApkNotice(game.system, game.title);
       return;
     }
@@ -2294,7 +2682,7 @@
         localStorage.setItem('ic_room_code', roomCode);
         sessionStorage.setItem('ic_room_code', roomCode);
         sessionStorage.setItem('ic_play_cfg', JSON.stringify(cfg));
-        sessionStorage.setItem('ic_tv_auth', UNIQUE_PIN);
+        sessionStorage.setItem('ic_tv_auth', state.isPremium && state.account?.pin ? state.account.pin : 'guest');
         sessionStorage.setItem('ic_from_play', '1');
       } catch (_e) {}
 
@@ -2346,7 +2734,7 @@
   }
 
   function getPadUrl() {
-    return `${location.origin}/pad?room=${encodeURIComponent(state.roomCode)}&sys=${encodeURIComponent(state.padSys)}`;
+    return `${getBaseOrigin()}/pad?room=${encodeURIComponent(state.roomCode)}&sys=${encodeURIComponent(state.padSys)}`;
   }
 
   function updatePadsModalUI() {
@@ -2927,6 +3315,7 @@
     const row1 = $$('#pinStep .kp-row:nth-child(1) .kp-btn').filter(isVisible);
     const row2 = $$('#pinStep .kp-row:nth-child(2) .kp-btn').filter(isVisible);
     const actions = [$('#kpBackBtn'), $('#kpClearBtn')].filter(isVisible);
+    const guestBtn = $('#guestEnterBtn');
     const r1Idx = row1.indexOf(cur);
     const r2Idx = row2.indexOf(cur);
     const aIdx = actions.indexOf(cur);
@@ -2941,13 +3330,18 @@
       if (dir === 'ArrowLeft' && r2Idx > 0) return row2[r2Idx - 1];
       if (dir === 'ArrowRight' && r2Idx < row2.length - 1) return row2[r2Idx + 1];
       if (dir === 'ArrowUp') return row1[Math.min(r2Idx, row1.length - 1)] || null;
-      if (dir === 'ArrowDown') return actions[r2Idx >= 3 ? Math.min(1, actions.length - 1) : 0] || null;
+      if (dir === 'ArrowDown') return actions[r2Idx >= 3 ? Math.min(1, actions.length - 1) : 0] || (isVisible(guestBtn) ? guestBtn : null);
       return null;
     }
     if (aIdx !== -1) {
       if (dir === 'ArrowLeft' && aIdx > 0) return actions[aIdx - 1];
       if (dir === 'ArrowRight' && aIdx < actions.length - 1) return actions[aIdx + 1];
       if (dir === 'ArrowUp') return row2[aIdx === 0 ? 1 : 3] || row2[0] || null;
+      if (dir === 'ArrowDown' && isVisible(guestBtn)) return guestBtn;
+      return null;
+    }
+    if (cur === guestBtn) {
+      if (dir === 'ArrowUp') return actions[0] || row2[0] || null;
       return null;
     }
     return row1[0] || null;
@@ -3395,8 +3789,14 @@
       }
     });
 
+    $('#guestEnterBtn')?.addEventListener('click', () => {
+      enterAsGuest();
+    });
+
     $('#backToPinBtn')?.addEventListener('click', () => {
       state.authenticated = false;
+      state.isPremium = false;
+      state.account = null;
       try { sessionStorage.removeItem('ic_tv_auth'); } catch (_e) {}
       $('#universeStep')?.classList.add('hidden');
       $('#pinStep')?.classList.remove('hidden');
@@ -3416,8 +3816,38 @@
       openModal('accountModal');
     });
     $('#heroAccountBtn')?.addEventListener('click', () => {
-      renderUniverseUI();
-      openModal('accountModal');
+      if (!state.isPremium) {
+        openApkNotice('Pase Premium', 'Crear cuenta Premium');
+      } else {
+        renderUniverseUI();
+        openModal('accountModal');
+      }
+    });
+    $('#accUpgradeBtn')?.addEventListener('click', () => {
+      closeModal('accountModal');
+      openApkNotice('Pase Premium', 'Crear cuenta Premium');
+    });
+    $('#accEnterPinBtn')?.addEventListener('click', () => {
+      lockToPinScreen();
+    });
+    $('#accLogoutBtn')?.addEventListener('click', () => {
+      lockToPinScreen();
+    });
+    $('#checkoutOpenTabBtn')?.addEventListener('click', () => {
+      const url = getCheckoutUrl();
+      try {
+        if (typeof window.open === 'function') {
+          const w = window.open(url, '_blank', 'noopener');
+          if (!w) location.href = url;
+        } else {
+          location.href = url;
+        }
+      } catch (_e) {
+        location.href = url;
+      }
+    });
+    $('#checkoutQuickDemoBtn')?.addEventListener('click', () => {
+      simulateInstantCheckout();
     });
     $('#navMandosBtn')?.addEventListener('click', () => {
       ensureRoomStarted();
@@ -3425,11 +3855,12 @@
       openModal('padsModal');
     });
     $('#navPremiumBtn')?.addEventListener('click', () => {
-      openInfoModal(
-        '/assets/img/premium.svg',
-        'INSERT COINS PREMIUM',
-        'Para jugar a todos los emuladores y juegos exclusivos necesitas la versión Premium de Insert Coins.\n\n¡Consigue tu pase Premium para desbloquear todo el catálogo, soporte multijugador inalámbrico con mandos QR en tiempo real y partidas guardadas!'
-      );
+      if (!state.isPremium) {
+        openApkNotice('Pase Premium', 'Todo el catálogo y Retos');
+      } else {
+        renderUniverseUI();
+        openModal('accountModal');
+      }
     });
     $('#navContactBtn')?.addEventListener('click', () => {
       openInfoModal(
@@ -3587,21 +4018,34 @@
     renderUniverses();
     bindEvents();
 
-    // Inicia siempre bloqueado por la clave única 12344 (solo permite retorno directo al volver desde /play)
-    let returningFromPlay = false;
+    // Inicia bloqueado por PIN (permite retorno directo al volver desde /play o /checkout)
+    let returningAuth = null;
     try {
-      returningFromPlay = sessionStorage.getItem('ic_tv_auth') === UNIQUE_PIN && sessionStorage.getItem('ic_from_play') === '1';
+      const fromPlay = sessionStorage.getItem('ic_from_play') === '1';
+      const savedAuth = sessionStorage.getItem('ic_tv_auth');
       sessionStorage.removeItem('ic_from_play');
+      if (fromPlay && savedAuth) {
+        if (savedAuth === 'guest') {
+          returningAuth = { isPremium: false, account: null };
+        } else {
+          const acc = findAccountByPin(savedAuth);
+          if (acc) returningAuth = { isPremium: true, account: acc };
+        }
+      }
     } catch (_e) {}
 
     loadDashboardData();
     loadGamesFromSupabase();
 
-    if (returningFromPlay) {
+    if (returningAuth) {
       state.authenticated = true;
+      state.isPremium = returningAuth.isPremium;
+      state.account = returningAuth.account;
       enterDashboard();
     } else {
       state.authenticated = false;
+      state.isPremium = false;
+      state.account = null;
       try { sessionStorage.removeItem('ic_tv_auth'); } catch (_e) {}
       resetPinUi();
       focusInitialElement();

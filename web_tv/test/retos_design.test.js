@@ -517,3 +517,126 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.equal(document.querySelector('#infoModal').classList.contains('hidden'), false);
   assert.equal(document.querySelector('#infoModalTitle').textContent.includes('MINIJUEGOS'), true);
 });
+
+test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and new 5-digit PIN login', async () => {
+  const publicDir = path.join(__dirname, '../public');
+  const checkoutHtml = fs.readFileSync(path.join(publicDir, 'checkout.html'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
+  const qrJs = fs.readFileSync(path.join(publicDir, 'qr.js'), 'utf8');
+
+  // Verify checkout.html script parses cleanly
+  const chkScripts = [...checkoutHtml.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/g)];
+  assert.ok(chkScripts.length >= 1, 'checkout.html must include script');
+  assert.doesNotThrow(() => new vm.Script(chkScripts[chkScripts.length - 1][1], { filename: 'checkout.html' }));
+  assert.equal(checkoutHtml.includes('MODO SIMULACIÓN'), true);
+
+  const document = createMockDom();
+  const bodyMatch = indexHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  document.body.innerHTML = bodyMatch[1].replace(/<script[\s\S]*?<\/script>/g, '');
+
+  const localStore = new Map();
+  const sessionStore = new Map();
+  const storageApi = (map) => ({
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(String(k), String(v)),
+    removeItem: (k) => map.delete(k)
+  });
+
+  // 4 NES games so the 4th is locked in Guest mode while the 1st is a free Demo
+  const mockGames = [
+    { id: 'super-mario-bros-3', slug: 'super-mario-bros-3', title: 'Super Mario Bros. 3', emulator: 'NES', year: '1988', rom_url: 'https://example.com/smb3.nes' },
+    { id: 'contra-nes', slug: 'contra-nes', title: 'Contra', emulator: 'NES', year: '1987', rom_url: 'https://example.com/contra.nes' },
+    { id: 'castlevania-nes', slug: 'castlevania-nes', title: 'Castlevania', emulator: 'NES', year: '1986', rom_url: 'https://example.com/cv.nes' },
+    { id: 'zelda-nes', slug: 'zelda-nes', title: 'The Legend of Zelda', emulator: 'NES', year: '1986', rom_url: 'https://example.com/zelda.nes' },
+    { id: 'ninja-gaiden', slug: 'ninja-gaiden', title: 'Ninja Gaiden', emulator: 'NES', year: '1988', rom_url: 'https://example.com/ng.nes' }
+  ];
+
+  let perfNow = 0;
+  let launchedUrl = '';
+  const windowObj = {
+    document,
+    TextEncoder,
+    location: {
+      protocol: 'https:',
+      host: 'localhost',
+      origin: 'https://localhost',
+      pathname: '/',
+      href: 'https://localhost/',
+      set assign(v) { launchedUrl = v; }
+    },
+    localStorage: storageApi(localStore),
+    sessionStorage: storageApi(sessionStore),
+    performance: { now: () => (perfNow += 450) },
+    navigator: {},
+    innerWidth: 1920,
+    innerHeight: 1080,
+    Image: class { set src(_) {} },
+    WebSocket: class { close() {} send() {} },
+    URLSearchParams,
+    requestAnimationFrame(cb) { perfNow += 1500; cb(perfNow); return 1; },
+    cancelAnimationFrame() {},
+    setTimeout(fn, ms) { if (ms <= 960) fn(); return 1; },
+    clearTimeout() {},
+    setInterval() { return 1; },
+    clearInterval() {},
+    fetch: async (url) => {
+      const s = String(url);
+      if (s.includes('/rest/v1/games')) return { ok: true, status: 200, json: async () => mockGames };
+      if (s.includes('dashboard_data.json')) return { ok: true, status: 200, json: async () => ({ consoles: [] }) };
+      if (s.endsWith('.nes')) return { ok: true, status: 200, headers: { get: () => 'application/octet-stream' }, json: async () => ({}) };
+      return { ok: false, status: 404, headers: { get: () => 'text/plain' }, json: async () => ({}) };
+    }
+  };
+  windowObj.window = windowObj;
+
+  vm.runInNewContext(qrJs, windowObj, { filename: 'qr.js' });
+  vm.runInNewContext(appJs, windowObj, { filename: 'app.js' });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // 1. Enter as Guest via #guestEnterBtn
+  const guestBtn = document.querySelector('#guestEnterBtn');
+  assert.ok(guestBtn, '#guestEnterBtn must exist on PIN screen');
+  guestBtn.click();
+  document.querySelector('#universeGrid .uni-card').click();
+
+  assert.equal(document.querySelector('#heroUsername').textContent, 'Invitado');
+  assert.equal(document.querySelector('#heroAccountBtn').textContent, 'Hazte Premium');
+  assert.equal(sessionStore.get('ic_tv_auth'), 'guest');
+
+  // 2. Open NES Hub -> first games are ▶ DEMO, 5th (Ninja Gaiden) is 🔒 PREMIUM
+  document.querySelector('#consoleCarousel .console-tile[data-console="nes"]').click();
+  const cards = document.querySelectorAll('#hubGamesGrid .poster-card');
+  assert.equal(cards.length, 5);
+  assert.equal(cards[0].querySelector('.poster-mode-pill').textContent, '▶ DEMO');
+  assert.equal(cards[4].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
+
+  // Clicking locked game Ninja Gaiden in Guest mode opens QR Checkout modal (#apkModal) with real SVG QR
+  cards[4].click();
+  assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
+  assert.equal(document.querySelector('#checkoutQrWrap').innerHTML.includes('<svg'), true, 'QR Checkout SVG must render');
+
+  // 3. Trigger instant simulated checkout -> unlocks Premium, saves 5-digit PIN, updates badges live
+  document.querySelector('#checkoutQuickDemoBtn').click();
+  const savedAccounts = JSON.parse(localStore.get('ic_accounts') || '[]');
+  assert.equal(savedAccounts.length, 1);
+  const generatedPin = savedAccounts[0].pin;
+  assert.match(generatedPin, /^\d{5}$/);
+  assert.notEqual(generatedPin, '12344');
+
+  // Verify live unlock: Ninja Gaiden now shows ▶ JUGAR and hero shows user name
+  assert.equal(document.querySelector('#heroUsername').textContent, 'Jugador Demo VIP');
+  assert.equal(document.querySelector('#hubGamesGrid .poster-card[data-game-id="ninja-gaiden"] .poster-mode-pill').textContent, '▶ JUGAR');
+  assert.equal(document.querySelector('#accountModal').classList.contains('hidden'), false);
+  assert.equal(document.querySelector('#accPinDigits').textContent, generatedPin);
+
+  // 4. Logout to PIN screen and log back in with the newly generated 5-digit PIN!
+  document.querySelector('#accLogoutBtn').click();
+  assert.equal(document.querySelector('#pinStep').classList.contains('hidden'), false);
+  for (const ch of generatedPin) {
+    document.dispatchEvent({ type: 'keydown', key: ch, preventDefault() {} });
+  }
+  assert.equal(document.querySelector('#universeStep').classList.contains('hidden'), false, 'Generated 5-digit PIN must unlock TV');
+  assert.equal(sessionStore.get('ic_tv_auth'), generatedPin);
+  assert.equal(launchedUrl, '');
+});
