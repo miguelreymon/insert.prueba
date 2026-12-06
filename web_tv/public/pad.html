@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 .sb.prank{opacity:.65}
 .sb.prank.ready{opacity:1;border-color:#f59e0b;color:#92400e;background:rgba(255,200,0,.32)}
 .sb.prank.sent{border-color:#16a34a;background:rgba(34,197,94,.28)}
-#camvid{position:fixed;left:-9999px;top:-9999px;width:144px;height:144px;opacity:0;pointer-events:none}
+#camvid{position:fixed;left:-9999px;top:-9999px;width:120px;height:120px;opacity:0;pointer-events:none}
 .sb:focus-visible{outline:3px solid #0a6cc4}
 
 /* === NES SKIN === */
@@ -265,7 +265,7 @@ body.wheel-mode:not(.sab-mode) #wheelDeck{display:flex}
       <span><i class="led off" id="sabLed"></i><span id="sabPl">SABOTEADOR</span></span>
       <div class="sab-acts">
         <button class="sb menu" id="sabMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>VOLVER AL MENÚ</span></button>
-        <button class="sb ic cam" id="sabCam" aria-pressed="true" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
+        <button class="sb ic cam" id="sabCam" aria-pressed="false" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
         <button class="sb ic prank" id="sabPrank" aria-label="Enviar broma a la cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.7 2.2 2.5 3.5 2.5s2.5-.8 3.5-2.5"/><path d="M12 16v2.2a1.3 1.3 0 0 0 2.6 0V15"/><path d="M8.5 9.5l1.8 1-1.8 1"/><circle cx="15.2" cy="10.2" r=".9" fill="currentColor"/></svg></button>
         <button class="sb ic" id="sabSnd" aria-pressed="true" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M3 3l18 18"/></svg></button>
         <button class="sb ic" id="sabVib" aria-pressed="true" aria-label="Vibración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path class="w" d="M4 8v8M20 8v8M1.5 10.5v3M22.5 10.5v3"/><path class="x" d="M3 3l18 18"/></svg></button>
@@ -291,7 +291,7 @@ body.wheel-mode:not(.sab-mode) #wheelDeck{display:flex}
       </div>
       <div class="wh-acts">
         <button class="sb menu" id="whMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>MENÚ</span></button>
-        <button class="sb ic cam" id="whCam" aria-pressed="true" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
+        <button class="sb ic cam" id="whCam" aria-pressed="false" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
         <button class="sb ic prank" id="whPrank" aria-label="Enviar broma a la cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.7 2.2 2.5 3.5 2.5s2.5-.8 3.5-2.5"/><path d="M12 16v2.2a1.3 1.3 0 0 0 2.6 0V15"/><path d="M8.5 9.5l1.8 1-1.8 1"/><circle cx="15.2" cy="10.2" r=".9" fill="currentColor"/></svg></button>
         <button class="sb ic" id="whSnd" aria-pressed="true" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M3 3l18 18"/></svg></button>
         <button class="sb ic" id="whVib" aria-pressed="true" aria-label="Vibración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path class="w" d="M4 8v8M20 8v8M1.5 10.5v3M22.5 10.5v3"/><path class="x" d="M3 3l18 18"/></svg></button>
@@ -366,7 +366,7 @@ body.wheel-mode:not(.sab-mode) #wheelDeck{display:flex}
   </div>
 </div>
 
-<div class="cover" id="go"><div><button id="gob">▶ TOCA PARA JUGAR</button><p>Se abrirá en pantalla completa y con cámara lista para partidas.</p></div></div>
+<div class="cover" id="go"><div><button id="gob">▶ TOCA PARA JUGAR</button><p>Se abrirá en pantalla completa. Puedes activar tu cámara en directo desde el mando en cualquier juego.</p></div></div>
 <div class="cover" id="skm" role="dialog" aria-modal="true" aria-label="Elegir skin de mando"><div class="skbox"><h3>ELEGIR MANDO</h3><div class="skgrid"><button class="sko" data-sk="auto">🔄 AUTOMÁTICO<small>Detecta el emulador de la TV</small></button><button class="sko" data-sk="wheel">🏎️ VOLANTE<small>Gira el móvil en juegos de coches</small></button><button class="sko" data-sk="nes">🎮 NES<small>8-bit Clásico (A/B)</small></button><button class="sko" data-sk="snes">🕹️ SUPER NINTENDO<small>A/B/X/Y + L/R</small></button><button class="sko" data-sk="ps1">🎯 PLAYSTATION<small>DualShock + Analógicos</small></button></div><button class="skx" id="skc">CERRAR</button></div></div>
 <div class="cover" id="prm" role="dialog" aria-modal="true" aria-label="Enviar broma a la cámara"><div class="skbox prbox"><h3>BROMAS EN CÁMARA</h3><p class="prnote" id="prNote">Salta justo encima del avatar de videollamada del rival</p><div class="prgrid"><button class="sko" data-prank="water_bucket"><span class="premo">🪣</span>Cubo de agua<small>¡Splash!</small></button><button class="sko" data-prank="mock_face"><span class="premo">😜</span>Cara burlona<small>¡Jajaja!</small></button><button class="sko" data-prank="tomato"><span class="premo">🍅</span>Tomatazo<small>¡Splat!</small></button><button class="sko" data-prank="pie"><span class="premo">🥧</span>Tartazo<small>¡Zasca!</small></button><button class="sko" data-prank="ko_stars"><span class="premo">💫</span>Estrellitas<small>¡Mareo!</small></button><button class="sko" data-prank="freeze"><span class="premo">🧊</span>Congelar<small>¡Brrr!</small></button><button class="sko" data-prank="heart_kiss"><span class="premo">😘</span>Besos<small>¡Muak!</small></button><button class="sko" data-prank="confetti"><span class="premo">🎉</span>Fiesta<small>¡Troleo!</small></button></div><button class="skx" id="prc">CERRAR</button></div></div>
 <div class="cover" id="rot"><div><svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#ffc800" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 19h2"/></svg><p style="font:400 14px/1.8 'Press Start 2P',monospace;margin:20px 0 0">GIRA EL MÓVIL</p></div></div>
@@ -378,7 +378,7 @@ const CID = sessionStorage.getItem('ic_cid') || (() => { const id = 'c_' + Math.
 
 const CONTROLS_HTML = `
   <button class="sb menu" id="bm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>VOLVER AL MENÚ</span></button>
-  <button class="sb ic cam" id="bc" aria-pressed="true" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
+  <button class="sb ic cam" id="bc" aria-pressed="false" aria-label="Cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path class="x" d="M3 3l18 18"/></svg></button>
   <button class="sb ic prank" id="bp" aria-label="Enviar broma a la cámara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.7 2.2 2.5 3.5 2.5s2.5-.8 3.5-2.5"/><path d="M12 16v2.2a1.3 1.3 0 0 0 2.6 0V15"/><path d="M8.5 9.5l1.8 1-1.8 1"/><circle cx="15.2" cy="10.2" r=".9" fill="currentColor"/></svg></button>
   <button class="sb ic sk" id="bk" aria-label="Cambiar skin de mando"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="4"/><path d="M6.5 12h3M8 10.5v3M15.5 11h.01M17.5 13h.01"/></svg></button>
   <button class="sb ic" id="bs" aria-pressed="true" aria-label="Sonido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M3 3l18 18"/></svg></button>
@@ -528,14 +528,14 @@ function toggleVib() {
   syncVibUi();
   if (vib) { try { const ok = navigator.vibrate(45); if (ok === false) { vib = false; syncVibUi(); } } catch (err) {} }
 }
-function toggleCamAllow() { camAllow = !camAllow; camErr = false; syncCamera(); }
+function toggleCamAllow() { camAllow = !camAllow; camErr = false; syncCamera(); setLed(); tick(true); buzz(1); }
 function openPrankModal() {
   releaseAll();
   const note = $('#prNote');
   if (note) {
-    note.textContent = tvCamWanted
-      ? 'Salta justo encima del avatar de videollamada del rival'
-      : 'Activa la cámara en partida (Modo 2 Casas) para ver la animación en el avatar';
+    note.textContent = camStream
+      ? 'Lanza una broma animada sobre la burbuja de cámara en la tele'
+      : 'Activa tu cámara con el botón 📹 del mando en cualquier momento del juego';
   }
   $('#prm').style.display = 'grid';
 }
@@ -651,8 +651,8 @@ document.querySelectorAll('#prm [data-prank]').forEach(b => {
   };
 });
 
-/* ================= Cámara frontal en partida ================= */
-let camAllow = true, tvCamWanted = false, camStream = null, camTimer = null, camVideo = null, camCanvas = null, camErr = false;
+/* ================= Cámara frontal en partida (100% control desde el mando) ================= */
+let camAllow = false, camStream = null, camTimer = null, camVideo = null, camCanvas = null, camErr = false;
 function syncCamBtn() {
   [$('#bc'), $('#sabCam'), $('#whCam')].forEach(b => {
     if (!b) return;
@@ -662,7 +662,7 @@ function syncCamBtn() {
     b.classList.toggle('err', camErr);
   });
   [$('#bp'), $('#sabPrank'), $('#whPrank')].forEach(bp => {
-    if (bp) bp.classList.toggle('ready', !!tvCamWanted);
+    if (bp) bp.classList.toggle('ready', !!camStream || !!camAllow);
   });
 }
 function stopCamera() {
@@ -675,30 +675,33 @@ function stopCamera() {
 async function startCamera() {
   if (camStream) return;
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    camErr = true; syncCamBtn(); setLed(); return;
+    camErr = true; camAllow = false; syncCamBtn(); setLed(); return;
   }
   try {
     camErr = false;
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 15 } }, audio: false });
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 12 } }, audio: false });
+    if (!camAllow) { stopCamera(); setLed(); return; }
     if (!camVideo) { camVideo = document.createElement('video'); camVideo.id = 'camvid'; camVideo.muted = true; camVideo.playsInline = true; camVideo.autoplay = true; document.body.appendChild(camVideo); }
-    if (!camCanvas) { camCanvas = document.createElement('canvas'); camCanvas.width = 144; camCanvas.height = 144; }
+    if (!camCanvas) { camCanvas = document.createElement('canvas'); camCanvas.width = 120; camCanvas.height = 120; }
     camVideo.srcObject = camStream;
     try { await camVideo.play(); } catch (e) {}
+    sendMsg({ t: 'cam_state', active: true });
     syncCamBtn(); setLed();
     const ctx = camCanvas.getContext('2d');
     camTimer = setInterval(() => {
-      if (!wsOK || !player || !camVideo || camVideo.readyState < 2 || camVideo.videoWidth === 0) return;
+      if (!camAllow || !wsOK || !player || !ws || ws.readyState !== 1 || ws.bufferedAmount > 20000) return;
+      if (!camVideo || camVideo.readyState < 2 || camVideo.videoWidth === 0) return;
       const vw = camVideo.videoWidth, vh = camVideo.videoHeight, side = Math.min(vw, vh);
       const sx = (vw - side) / 2, sy = (vh - side) / 2;
-      ctx.save(); ctx.translate(144, 0); ctx.scale(-1, 1);
-      ctx.drawImage(camVideo, sx, sy, side, side, 0, 0, 144, 144);
+      ctx.save(); ctx.translate(120, 0); ctx.scale(-1, 1);
+      ctx.drawImage(camVideo, sx, sy, side, side, 0, 0, 120, 120);
       ctx.restore();
-      const b64 = camCanvas.toDataURL('image/jpeg', 0.56).split(',')[1];
-      if (b64 && b64.length < 120000) sendMsg({ t: 'cam_frame', img: b64 });
-    }, 90);
-  } catch (e) { camErr = true; stopCamera(); setLed(); }
+      const b64 = camCanvas.toDataURL('image/jpeg', 0.50).split(',')[1];
+      if (b64 && b64.length < 48000) sendMsg({ t: 'cam_frame', img: b64 });
+    }, 130);
+  } catch (e) { camErr = true; camAllow = false; stopCamera(); setLed(); }
 }
-function syncCamera() { if (tvCamWanted && camAllow && wsOK && player) startCamera(); else stopCamera(); }
+function syncCamera() { if (camAllow && wsOK && player) startCamera(); else stopCamera(); }
 
 /* ================= Mando Saboteador (5 sabotajes) ================= */
 const SAB_NAMES = {
@@ -1261,9 +1264,9 @@ function setLed() {
     if (led) led.className = 'led';
     if (sLed) sLed.className = 'led';
     if (wLed) wLed.className = 'led';
-    if (pl) pl.textContent = camStream ? ('P' + player + ' · CAM EN VIVO') : (camErr && tvCamWanted ? ('P' + player + ' · SIN HTTPS') : ('P' + player + ' (' + ROOM + ')'));
+    if (pl) pl.textContent = camStream ? ('P' + player + ' · CAM EN VIVO') : (camErr ? ('P' + player + ' · CAM NO DISP.') : ('P' + player + ' (' + ROOM + ')'));
     if (sPl) sPl.textContent = 'P' + player + ' (' + ROOM + ') · SABOTEADOR' + (camStream ? ' · CAM' : '');
-    if (wPl) wPl.textContent = 'P' + player + ' (' + ROOM + ') · VOLANTE';
+    if (wPl) wPl.textContent = 'P' + player + ' (' + ROOM + ') · VOLANTE' + (camStream ? ' · CAM' : '');
   }
   else if (wsOK) {
     if (led) led.className = 'led warn';
@@ -1294,7 +1297,6 @@ function handleIncoming(m) {
   if (ROOM && m.cid && m.cid !== CID) return;
   if (m.t === 'hello') {
     player = m.player;
-    if (typeof m.cam === 'boolean') tvCamWanted = m.cam;
     if (m.sys && m.sys !== THIS_SYS && !manualSkin) renderSkin(m.sys);
     if (m.sab) applySabState(m.sab);
     if (m.wheel !== undefined) applyWheelHint(m.wheel);
@@ -1302,7 +1304,7 @@ function handleIncoming(m) {
   }
   else if (m.t === 'sab') { applySabState(m); }
   else if (m.t === 'wheel') { applyWheelHint(m); }
-  else if (m.t === 'cam') { tvCamWanted = !!m.on; if (!tvCamWanted) camErr = false; syncCamera(); setLed(); }
+  else if (m.t === 'cam') { /* cámara controlada 100% desde el móvil */ }
   else if (m.t === 'rumble' && vib && CAN_VIB) { const ms = Number(m.ms) || 0; try { navigator.vibrate(ms <= 0 ? 0 : Math.max(35, Math.min(ms, 600))); } catch (e) {} }
   else if (m.t === 'skin' && m.sys && m.sys !== THIS_SYS && !manualSkin) renderSkin(m.sys);
   else if (m.t === 'bye') { player = 0; applySabState({ on: false }); applyWheelHint({ on: false }); stopCamera(); setLed(); }

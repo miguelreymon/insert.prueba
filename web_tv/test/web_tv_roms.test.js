@@ -459,6 +459,12 @@ test('verify play.html pad connection, P1 promotion, and rapid-tap latch via Web
   await new Promise((r) => setTimeout(r, 55));
   assert.ok(ejsCalls.some((c) => c.idx === 3 && c.val === 0), 'START release should fire after latch duration');
 
+  // Verify cam_frame, cam_state, and cam_prank execute cleanly without throwing or stealing P1 controls
+  emitFromPad({ t: 'cam_state', cid: 'c_real2', active: true });
+  emitFromPad({ t: 'cam_frame', cid: 'c_real2', img: 'A'.repeat(64) });
+  emitFromPad({ t: 'cam_prank', cid: 'c_real2', prank: 'tomato' });
+  emitFromPad({ t: 'cam_state', cid: 'c_real2', active: false });
+
   // Verify leave promotes c_real2 to P1
   emitFromPad({ t: 'leave', cid: 'c_dead1' });
   const promotedHello = sentPackets.find((p) => p.event === 'broadcast' && p.payload?.payload?.t === 'hello' && p.payload?.payload?.cid === 'c_real2' && p.payload?.payload?.player === 1);
