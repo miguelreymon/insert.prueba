@@ -109,6 +109,52 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 .skin-snes .sb.menu,.skin-ps1 .sb.menu{flex:1}
 .skin-snes .sb svg,.skin-ps1 .sb svg{width:max(calc(var(--u)*4.8),20px);height:max(calc(var(--u)*4.8),20px)}
 
+/* === ARCADE SKIN === */
+.skin-arcade{--yel:#ffc800}
+.skin-arcade #pad{width:100%;height:100%;--b:min(26cqh,11.5cqw);--r:min(36cqh,17cqw)}
+.skin-arcade .shell{inset:0;border-radius:3cqh;background:linear-gradient(180deg,#26262c,#14141a 40%,#0b0b0f);box-shadow:inset 0 0 0 .35cqh #000,inset 0 .6cqh .6cqh rgba(255,255,255,.1),inset 0 -1cqh 2cqh rgba(0,0,0,.6)}
+.skin-arcade .trim{left:3cqw;right:3cqw;top:19.5cqh;height:.7cqh;border-radius:1cqh;background:linear-gradient(90deg,transparent,var(--red) 12%,var(--red) 88%,transparent);opacity:.85}
+.skin-arcade .screw{width:2.4cqh;height:2.4cqh;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666,#222 70%);box-shadow:inset 0 0 0 .2cqh #000}
+.skin-arcade .screw::after{content:"";position:absolute;left:15%;right:15%;top:calc(50% - .2cqh);height:.4cqh;background:#0a0a0d;transform:rotate(35deg)}
+.skin-arcade #stk{left:calc(19cqw - var(--r));top:calc(62cqh - var(--r));width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%}
+.skin-arcade #stk>*{position:absolute}
+.skin-arcade .well{inset:0;border-radius:50%;background:radial-gradient(circle at 50% 42%,#24242a 0,#16161b 55%,#09090c 100%);border:.7cqh solid #2d2d35;box-shadow:inset 0 0 4cqh #000,0 .5cqh 0 rgba(255,255,255,.06)}
+.skin-arcade .gate{inset:19%;border-radius:50%;border:.45cqh solid #34343c;box-shadow:inset 0 0 2cqh rgba(0,0,0,.8)}
+.skin-arcade .ar{width:3.4cqh;height:3cqh;background:#44444e;clip-path:polygon(50% 0,100% 100%,0 100%);transition:background .07s}
+.skin-arcade .ar.u{left:calc(50% - 1.7cqh);top:4%}.skin-arcade .ar.d{left:calc(50% - 1.7cqh);bottom:4%;transform:rotate(180deg)}
+.skin-arcade .ar.l{left:4%;top:calc(50% - 1.5cqh);transform:rotate(-90deg)}.skin-arcade .ar.r{right:4%;top:calc(50% - 1.5cqh);transform:rotate(90deg)}
+.skin-arcade .ar.down{background:var(--yel)}
+.skin-arcade .hub{left:50%;top:50%;width:calc(var(--r)*.34);height:calc(var(--r)*.34);margin:calc(var(--r)*-.17) 0 0 calc(var(--r)*-.17);border-radius:50%;background:radial-gradient(circle at 40% 35%,#55555e,#111);box-shadow:0 .4cqh .6cqh rgba(0,0,0,.7)}
+.skin-arcade .shaft{left:50%;top:50%;width:calc(var(--r)*.17);margin-left:calc(var(--r)*-.085);height:0;transform-origin:50% 0;border-radius:99px;background:linear-gradient(90deg,#6c6c72,#e4e4e8 45%,#6c6c72)}
+.skin-arcade .ball{left:50%;top:50%;width:calc(var(--r)*.95);height:calc(var(--r)*.95);margin:calc(var(--r)*-.475) 0 0 calc(var(--r)*-.475);border-radius:50%;background:radial-gradient(circle at 36% 30%,#ff8a84 0,#e5413e 26%,#c01f24 60%,#7c0c12 100%);box-shadow:0 1.2cqh .8cqh rgba(0,0,0,.6),inset 0 -.8cqh 1.2cqh rgba(0,0,0,.35),inset 0 .5cqh .6cqh rgba(255,255,255,.25);transition:transform .14s cubic-bezier(.3,1.6,.5,1)}
+.skin-arcade .ball.held,.skin-arcade .shaft.held{transition:none}
+.skin-arcade .abtn{width:var(--b);height:var(--b)}
+.skin-arcade .rim{position:absolute;inset:0;border-radius:50%;background:linear-gradient(160deg,#f1f1f3,#9a9aa2 55%,#d9d9de);box-shadow:0 .9cqh .7cqh rgba(0,0,0,.65),inset 0 0 0 .3cqh rgba(0,0,0,.5)}
+.skin-arcade .well2{position:absolute;inset:7%;border-radius:50%;background:#050507}
+.skin-arcade .cap{position:relative;width:80%;height:80%;border-radius:50%;display:grid;place-items:center;font:900 max(3.6cqh,13px)/1 Nunito,Arial,sans-serif;color:rgba(0,0,0,.45);background:radial-gradient(circle at 36% 28%,#ff8a84 0,#e5413e 30%,#c01f24 66%,#85101a 100%);box-shadow:0 .9cqh 0 #6b0b10,inset 0 -.6cqh .9cqh rgba(0,0,0,.3),inset 0 .4cqh .5cqh rgba(255,255,255,.3);transition:transform .07s cubic-bezier(.3,1.6,.5,1),box-shadow .07s,filter .07s}
+.skin-arcade .cap.y{background:radial-gradient(circle at 36% 28%,#fff0a0 0,#ffd21f 32%,#e0a800 68%,#a87800 100%);box-shadow:0 .9cqh 0 #7a5600,inset 0 -.6cqh .9cqh rgba(0,0,0,.25),inset 0 .4cqh .5cqh rgba(255,255,255,.4)}
+.skin-arcade .cap.down{transform:translateY(.8cqh) scale(.95);filter:brightness(.82);box-shadow:0 .1cqh 0 #6b0b10,inset 0 -.3cqh .6cqh rgba(0,0,0,.4)}
+.skin-arcade .sz{display:grid;place-items:center;width:9cqw;height:14cqh;top:3cqh}
+.skin-arcade .pill{width:6.4cqw;height:3.4cqh;border-radius:2cqh;background:linear-gradient(#3a3a42,#15151a);box-shadow:0 .5cqh .3cqh rgba(0,0,0,.6),inset 0 .2cqh 0 rgba(255,255,255,.2),0 0 0 .35cqh #8d8d95;transition:transform .07s,box-shadow .07s}
+.skin-arcade .pill.down{transform:translateY(.45cqh) scale(.96);background:#0c0c10;box-shadow:inset 0 .2cqh .4cqh #000,0 0 0 .35cqh var(--yel)}
+.skin-arcade .sl{position:absolute;bottom:.4cqh;left:0;right:0;text-align:center;font:900 max(2cqh,9px)/1 Nunito,Arial,sans-serif;letter-spacing:.12cqw;color:#9a9aa8}
+.skin-arcade #logo{left:2.5cqw;top:3cqh;height:12cqh;width:auto;pointer-events:none;filter:drop-shadow(0 .4cqh .5cqh rgba(0,0,0,.65))}
+.skin-arcade #info{right:4cqw;bottom:2.2cqh;height:max(6.5cqh,24px);display:flex;align-items:center;color:#c8c8d6;font-size:clamp(10px,1.4cqw,14px);letter-spacing:.1cqw}
+.skin-arcade .led{width:max(2cqh,9px);height:max(2cqh,9px);box-shadow:0 0 .9cqh #3aaa35;margin-right:.8cqw}
+.skin-arcade #ctl{right:2cqw;top:3cqh;display:flex;gap:max(4px,.7cqw);align-items:center}
+.skin-arcade .sb{font:800 clamp(10px,1.35cqw,14px)/1 Nunito,Arial,sans-serif;letter-spacing:.08cqw;color:#e8e8f2;background:rgba(255,255,255,.08);border:.3cqh solid rgba(255,255,255,.28);padding:0 clamp(8px,1.3cqw,16px);height:max(8.5cqh,42px);min-height:42px;white-space:nowrap}
+.skin-arcade .sb svg{width:max(3.6cqh,18px);height:max(3.6cqh,18px)}
+.skin-arcade .sb.ic{width:max(8.5cqh,42px);min-width:42px;padding:0}
+.skin-arcade .sb.menu[data-arm]{background:#ffc800;border-color:#000;color:#000;opacity:1}
+.skin-arcade .sb.sk.man{border-color:#ffc800;color:#ffe47a;background:rgba(255,200,0,.22)}
+.skin-arcade .sb.cam.live{border-color:#22d3ee;color:#67e8f9;background:rgba(6,182,212,.22)}
+.skin-arcade .sb.cam.err{border-color:#f87171;color:#fca5a5}
+.skin-arcade .sb.prank{opacity:.82}
+.skin-arcade .sb.prank.ready{opacity:1;border-color:#facc15;color:#fde047;background:rgba(250,204,21,.22)}
+.skin-arcade .sb.prank.sent{border-color:#4ade80;color:#86efac;background:rgba(34,197,94,.24)}
+.skin-arcade .sb:focus-visible{outline:3px solid #4aa8ff}
+@media (max-width:660px){.skin-arcade .sb{font-size:10px;padding:0 9px;gap:4px}.skin-arcade .sb.ic{width:40px;min-width:40px}}
+
 /* === MODALS & OVERLAYS === */
 .cover{position:fixed;inset:0;display:none;place-items:center;text-align:center;background:rgba(7,7,12,.94);color:#f4f4fa;z-index:9;padding:24px}
 #go{display:grid}
@@ -134,7 +180,7 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 #rot svg{animation:rot 2.4s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait){#rot{display:grid}}
-@media (prefers-reduced-motion:reduce){#rot svg{animation:none}.cross,.rb,.pill,.sab-btn{transition:none}}
+@media (prefers-reduced-motion:reduce){#rot svg{animation:none}.cross,.rb,.pill,.sab-btn,.ball,.cap{transition:none}}
 /* === MANDO SABOTEADOR === */
 body.sab-mode #pad{display:none!important}
 #sabDeck{display:none;position:relative;width:min(97vw,860px);height:min(94vh,430px);flex-direction:column;justify-content:space-between;gap:clamp(6px,1.6vh,11px);padding:clamp(10px,2vh,15px) clamp(12px,2vw,18px);border-radius:20px;background:linear-gradient(165deg,#24182e 0%,#14111d 55%,#0a0910 100%);border:2.5px solid #f59e0b;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -10px 24px rgba(0,0,0,.65),0 18px 44px rgba(0,0,0,.8);overflow:hidden;box-sizing:border-box}
@@ -367,7 +413,7 @@ body.wheel-mode:not(.sab-mode) #wheelDeck{display:flex}
 </div>
 
 <div class="cover" id="go"><div><button id="gob">▶ TOCA PARA JUGAR</button><p>Se abrirá en pantalla completa. Puedes activar tu cámara en directo desde el mando en cualquier juego.</p></div></div>
-<div class="cover" id="skm" role="dialog" aria-modal="true" aria-label="Elegir skin de mando"><div class="skbox"><h3>ELEGIR MANDO</h3><div class="skgrid"><button class="sko" data-sk="auto">🔄 AUTOMÁTICO<small>Detecta el emulador de la TV</small></button><button class="sko" data-sk="wheel">🏎️ VOLANTE<small>Gira el móvil en juegos de coches</small></button><button class="sko" data-sk="nes">🎮 NES<small>8-bit Clásico (A/B)</small></button><button class="sko" data-sk="snes">🕹️ SUPER NINTENDO<small>A/B/X/Y + L/R</small></button><button class="sko" data-sk="ps1">🎯 PLAYSTATION<small>DualShock + Analógicos</small></button></div><button class="skx" id="skc">CERRAR</button></div></div>
+<div class="cover" id="skm" role="dialog" aria-modal="true" aria-label="Elegir skin de mando"><div class="skbox"><h3>ELEGIR MANDO</h3><div class="skgrid"><button class="sko" data-sk="auto">🔄 AUTOMÁTICO<small>Detecta el emulador de la TV</small></button><button class="sko" data-sk="wheel">🏎️ VOLANTE<small>Gira el móvil en juegos de coches</small></button><button class="sko" data-sk="nes">🎮 NES<small>8-bit Clásico (A/B)</small></button><button class="sko" data-sk="snes">🕹️ SUPER NINTENDO<small>A/B/X/Y + L/R</small></button><button class="sko" data-sk="ps1">🎯 PLAYSTATION<small>DualShock + Analógicos</small></button><button class="sko" data-sk="arcade">🕹️ ARCADE<small>Palanca + 8 botones</small></button></div><button class="skx" id="skc">CERRAR</button></div></div>
 <div class="cover" id="prm" role="dialog" aria-modal="true" aria-label="Enviar broma a la cámara"><div class="skbox prbox"><h3>BROMAS EN CÁMARA</h3><p class="prnote" id="prNote">Salta justo encima del avatar de videollamada del rival</p><div class="prgrid"><button class="sko" data-prank="water_bucket"><span class="premo">🪣</span>Cubo de agua<small>¡Splash!</small></button><button class="sko" data-prank="mock_face"><span class="premo">😜</span>Cara burlona<small>¡Jajaja!</small></button><button class="sko" data-prank="tomato"><span class="premo">🍅</span>Tomatazo<small>¡Splat!</small></button><button class="sko" data-prank="pie"><span class="premo">🥧</span>Tartazo<small>¡Zasca!</small></button><button class="sko" data-prank="ko_stars"><span class="premo">💫</span>Estrellitas<small>¡Mareo!</small></button><button class="sko" data-prank="freeze"><span class="premo">🧊</span>Congelar<small>¡Brrr!</small></button><button class="sko" data-prank="heart_kiss"><span class="premo">😘</span>Besos<small>¡Muak!</small></button><button class="sko" data-prank="confetti"><span class="premo">🎉</span>Fiesta<small>¡Troleo!</small></button></div><button class="skx" id="prc">CERRAR</button></div></div>
 <div class="cover" id="rot"><div><svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#ffc800" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 19h2"/></svg><p style="font:400 14px/1.8 'Press Start 2P',monospace;margin:20px 0 0">GIRA EL MÓVIL</p></div></div>
 
@@ -442,26 +488,54 @@ const TEMPLATES = {
     <div class="z" data-z="stick" data-s="L" style="left:calc(var(--u)*63);top:calc(var(--u)*45.5);width:calc(var(--u)*30);height:calc(var(--u)*30)"><div class="ring"></div><div class="cap rest" id="capL"></div></div>
     <div class="z" data-z="stick" data-s="R" style="left:calc(var(--u)*117);top:calc(var(--u)*45.5);width:calc(var(--u)*30);height:calc(var(--u)*30)"><div class="ring"></div><div class="cap rest" id="capR"></div></div>
     <div class="row" style="left:calc(var(--u)*38);top:calc(var(--u)*79.75);width:calc(var(--u)*134);height:calc(var(--u)*12)">${CONTROLS_HTML}</div>
+  `,
+  arcade: `
+    <div class="shell"></div><div class="trim"></div>
+    <div class="screw" style="left:1.6cqw;top:1.6cqh"></div><div class="screw" style="right:1.6cqw;top:1.6cqh"></div>
+    <div class="screw" style="left:1.6cqw;bottom:1.6cqh"></div><div class="screw" style="right:1.6cqw;bottom:1.6cqh"></div>
+    <svg id="logo" viewBox="0 0 185 100" aria-label="Insert Coins">
+      <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff27a"/><stop offset=".55" stop-color="#ffc800"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs>
+      <text x="8" y="42" font-family="Nunito,Arial,sans-serif" font-weight="900" font-style="italic" font-size="38" letter-spacing="1.5" stroke="#000" stroke-width="10" stroke-linejoin="round" fill="#000">INSERT</text>
+      <text x="6" y="39" font-family="Nunito,Arial,sans-serif" font-weight="900" font-style="italic" font-size="38" letter-spacing="1.5" stroke="#000" stroke-width="7" stroke-linejoin="round" fill="url(#ag)" paint-order="stroke">INSERT</text>
+      <text x="16" y="88" font-family="Nunito,Arial,sans-serif" font-weight="900" font-style="italic" font-size="38" letter-spacing="1.5" stroke="#000" stroke-width="10" stroke-linejoin="round" fill="#000">COINS</text>
+      <text x="14" y="85" font-family="Nunito,Arial,sans-serif" font-weight="900" font-style="italic" font-size="38" letter-spacing="1.5" stroke="#000" stroke-width="7" stroke-linejoin="round" fill="#e5413e" paint-order="stroke">COINS</text>
+    </svg>
+    <div id="info"><i class="led off" id="led"></i><span id="pl">CONECTANDO…</span></div>
+    <div class="sz" data-z="rect" data-b="SELECT" style="left:16cqw"><div class="pill" data-v data-b="SELECT"></div><span class="sl">SELECT</span></div>
+    <div class="sz" data-z="rect" data-b="START" style="left:26cqw"><div class="pill" data-v data-b="START"></div><span class="sl">START</span></div>
+    <div id="ctl">${CONTROLS_HTML}</div>
+    <div id="stk" data-z="arcstick" aria-label="Palanca">
+      <div class="well"></div><div class="gate"></div>
+      <i class="ar u" data-v data-b="UP"></i><i class="ar d" data-v data-b="DOWN"></i><i class="ar l" data-v data-b="LEFT"></i><i class="ar r" data-v data-b="RIGHT"></i>
+      <div class="hub"></div><div class="shaft" id="shaft"></div><div class="ball" id="ball"></div>
+    </div>
+    ${(() => {
+      const COLX = [45, 58.2, 71.4, 84.6], COLDY = [3, 0, -1.5, -3], ROWY = [45, 74];
+      return [['X','Y','L','R'],['A','B','L2','R2']].map((row, ri) => row.map((b, ci) =>
+        `<div class="z abtn" data-z="circle" data-b="${b}" style="left:calc(${COLX[ci]}cqw - var(--b)/2);top:calc(${ROWY[ri] + COLDY[ci]}cqh - var(--b)/2)"><div class="rim"></div><div class="well2"></div><div class="cap${ci >= 2 ? ' y' : ''}" data-v data-b="${b}">${b}</div></div>`
+      ).join('')).join('');
+    })()}
   `
 };
 
 const KEYMAP = {
   nes: { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', z: 'B', Z: 'B', x: 'A', X: 'A', Shift: 'SELECT', Enter: 'START' },
   snes: { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', x: 'A', X: 'A', z: 'B', Z: 'B', s: 'X', S: 'X', a: 'Y', A: 'Y', q: 'L', Q: 'L', w: 'R', W: 'R', Shift: 'SELECT', Enter: 'START' },
-  ps1: { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', x: 'CROSS', X: 'CROSS', c: 'CIRCLE', C: 'CIRCLE', z: 'SQUARE', Z: 'SQUARE', s: 'TRIANGLE', S: 'TRIANGLE', q: 'L1', Q: 'L1', w: 'L2', W: 'L2', e: 'R1', E: 'R1', r: 'R2', R: 'R2', Shift: 'SELECT', Enter: 'START' }
+  ps1: { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', x: 'CROSS', X: 'CROSS', c: 'CIRCLE', C: 'CIRCLE', z: 'SQUARE', Z: 'SQUARE', s: 'TRIANGLE', S: 'TRIANGLE', q: 'L1', Q: 'L1', w: 'L2', W: 'L2', e: 'R1', E: 'R1', r: 'R2', R: 'R2', Shift: 'SELECT', Enter: 'START' },
+  arcade: { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', z: 'B', Z: 'B', x: 'A', X: 'A', a: 'Y', A: 'Y', s: 'X', S: 'X', q: 'L', Q: 'L', w: 'R', W: 'R', '1': 'L2', '2': 'R2', Shift: 'SELECT', Enter: 'START' }
 };
 
 const $ = s => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 let ROOM = (QS.get('room') || '').trim().toUpperCase();
-let THIS_SYS = (['nes', 'snes', 'ps1'].includes((QS.get('sys') || '').toLowerCase())) ? QS.get('sys').toLowerCase() : 'snes';
+let THIS_SYS = (['nes', 'snes', 'ps1', 'arcade'].includes((QS.get('sys') || '').toLowerCase())) ? QS.get('sys').toLowerCase() : 'snes';
 let manualSkin = QS.get('manual') === '1';
 const CAN_VIB = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 let snd = true, vib = CAN_VIB, AC, cur = new Set(), lock;
 let sabState = { on: false, rem: 5, max: 5, busy: false, act: '' };
 let sabLockUntil = 0;
 const ptr = new Map(), keys = new Set();
-let zones = [], sticks = [];
+let zones = [], sticks = [], arcStk = null;
 
 function tick(down) { if (!snd) return; try {
   AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, n = AC.sampleRate * .03 | 0, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
@@ -478,24 +552,60 @@ function hit(x, y) {
     if (k === 'dpad') { if (Math.hypot(dx, dy) <= rad * 1.2) { const th = rad * .2, ax = Math.abs(dx), ay = Math.abs(dy); let h = ax > th, v = ay > th;
       if (h && v) { if (ax > ay * 2.2) v = false; else if (ay > ax * 2.2) h = false; }
       if (v) out.add(dy < 0 ? 'UP' : 'DOWN'); if (h) out.add(dx < 0 ? 'LEFT' : 'RIGHT'); } }
-    else if (k === 'circle') { const q = Math.hypot(dx, dy) / rad; if (q <= 1.05 && q < bd) { bd = q; best = z.dataset.b; } }
+    else if (k === 'circle') { const q = Math.hypot(dx, dy) / rad; if (q <= (THIS_SYS === 'arcade' ? 1.1 : 1.05) && q < bd) { bd = q; best = z.dataset.b; } }
     else if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) out.add(z.dataset.b); });
   if (best) out.add(best); return out;
 }
 function stickAt(x, y) { return sticks.find(z => { const r = z.getBoundingClientRect(); return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) <= r.width / 2; }); }
+function inArcStick(x, y) {
+  if (!arcStk) return false;
+  const r = arcStk.getBoundingClientRect(), rad = r.width / 2;
+  return Math.hypot(x - (r.left + rad), y - (r.top + rad)) <= rad * 1.3;
+}
+function arcStickVec(x, y) {
+  const r = arcStk.getBoundingClientRect(), rad = r.width / 2, dx = x - (r.left + rad), dy = y - (r.top + rad);
+  const th = rad * .3, ax = Math.abs(dx), ay = Math.abs(dy), out = new Set(); let h = ax > th, v = ay > th;
+  if (h && v) { if (ax > ay * 2.2) v = false; else if (ay > ax * 2.2) h = false; }
+  if (v) out.add(dy < 0 ? 'UP' : 'DOWN'); if (h) out.add(dx < 0 ? 'LEFT' : 'RIGHT');
+  return { out, dx, dy, rad };
+}
 function emit(b, d) {
   document.querySelectorAll('[data-v][data-b="' + b + '"]').forEach(e => e.classList.toggle('down', !!d));
   tick(d); buzz(d);
   sendMsg({ t: 'btn', b, d });
 }
 function update() {
-  const n = new Set(keys); ptr.forEach(p => p.b.forEach(b => n.add(b)));
+  const n = new Set(keys);
+  let held = false, vx = 0, vy = 0, rad = arcStk ? arcStk.getBoundingClientRect().width / 2 : 0;
+  ptr.forEach(p => {
+    if (p.s) return;
+    if (p.arc && arcStk) {
+      const s = arcStickVec(p.x, p.y);
+      s.out.forEach(b => n.add(b));
+      vx = s.dx; vy = s.dy; rad = s.rad; held = true;
+    } else {
+      p.b.forEach(b => n.add(b));
+    }
+  });
   n.forEach(b => { if (!cur.has(b)) emit(b, 1); }); cur.forEach(b => { if (!n.has(b)) emit(b, 0); }); cur = n;
   const c = $('.cross');
   if (c) {
     const rx = (n.has('UP') ? 9 : 0) - (n.has('DOWN') ? 9 : 0), ry = (n.has('RIGHT') ? 9 : 0) - (n.has('LEFT') ? 9 : 0);
     c.style.setProperty('--rx', rx + 'deg'); c.style.setProperty('--ry', ry + 'deg');
     c.style.setProperty('--sx', (-ry / 9 * .6) + 'cqw'); c.style.setProperty('--sd', (rx || ry) ? '.5cqw' : '0cqw');
+  }
+  if (arcStk) {
+    if (!held) { vx = ((n.has('RIGHT') ? 1 : 0) - (n.has('LEFT') ? 1 : 0)) * rad; vy = ((n.has('DOWN') ? 1 : 0) - (n.has('UP') ? 1 : 0)) * rad; }
+    const mx = rad * .42, len0 = Math.hypot(vx, vy);
+    const scale = held ? Math.min(1, mx / (len0 || 1)) : (len0 ? mx / len0 : 0);
+    const px = vx * scale, py = vy * scale, len = Math.hypot(px, py);
+    const ball = $('#ball'), shaft = $('#shaft');
+    if (ball && shaft) {
+      ball.classList.toggle('held', held); shaft.classList.toggle('held', held);
+      ball.style.transform = 'translate(' + px + 'px,' + py + 'px)';
+      shaft.style.height = len + 'px';
+      shaft.style.transform = 'rotate(' + (Math.atan2(-px, py) * 180 / Math.PI) + 'deg)';
+    }
   }
 }
 
@@ -567,11 +677,12 @@ bindMenuBtn($('#whMenu'));
 
 function renderSkin(sys) {
   releaseAll();
-  THIS_SYS = ['nes', 'snes', 'ps1'].includes(sys) ? sys : 'snes';
+  THIS_SYS = ['nes', 'snes', 'ps1', 'arcade'].includes(sys) ? sys : 'snes';
   document.body.className = 'skin-' + THIS_SYS + (sabState.on ? ' sab-mode' : '') + (wheelMode ? ' wheel-mode' : '');
   $('#pad').innerHTML = TEMPLATES[THIS_SYS];
-  zones = [...document.querySelectorAll('[data-z]')].filter(z => z.dataset.z !== 'stick');
+  zones = [...document.querySelectorAll('[data-z]')].filter(z => z.dataset.z !== 'stick' && z.dataset.z !== 'arcstick');
   sticks = [...document.querySelectorAll('[data-z=stick]')];
+  arcStk = $('#stk');
   syncSoundUi();
   syncVibUi();
   $('#bs').onclick = toggleSound;
@@ -591,9 +702,12 @@ st.addEventListener('pointerdown', e => { if (sabState.on || wheelMode || e.targ
   if (e.cancelable) e.preventDefault();
   try { st.setPointerCapture(e.pointerId); } catch (_err) {}
   const sz = stickAt(e.clientX, e.clientY);
-  if (sz) { const p = { b: new Set(), s: sz }; ptr.set(e.pointerId, p); moveStick(p, e); tick(true); buzz(1); } else { ptr.set(e.pointerId, { b: hit(e.clientX, e.clientY), s: null }); }
+  const hasArc = arcStk && [...ptr.values()].some(p => p.arc);
+  if (sz) { const p = { b: new Set(), s: sz }; ptr.set(e.pointerId, p); moveStick(p, e); tick(true); buzz(1); }
+  else if (arcStk && !hasArc && inArcStick(e.clientX, e.clientY)) { ptr.set(e.pointerId, { b: new Set(), s: null, arc: 1, x: e.clientX, y: e.clientY }); }
+  else { ptr.set(e.pointerId, { b: hit(e.clientX, e.clientY), s: null }); }
   update(); });
-st.addEventListener('pointermove', e => { if (wheelMode) return; const p = ptr.get(e.pointerId); if (!p) return; if (p.s) moveStick(p, e); else { p.b = hit(e.clientX, e.clientY); update(); } });
+st.addEventListener('pointermove', e => { if (wheelMode) return; const p = ptr.get(e.pointerId); if (!p) return; if (p.s) moveStick(p, e); else if (p.arc) { p.x = e.clientX; p.y = e.clientY; update(); } else { p.b = hit(e.clientX, e.clientY); update(); } });
 ['pointerup', 'pointercancel'].forEach(t => st.addEventListener(t, e => { if (wheelMode) return; const p = ptr.get(e.pointerId); if (p && p.s) freeStick(p); ptr.delete(e.pointerId); update(); }));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { releaseAll(); return; }
@@ -848,6 +962,7 @@ function syncWheelDefaultsForSys() {
   if (!wheelManualPreset) {
     if (THIS_SYS === 'nes') wheelPresetId = 'nes';
     else if (THIS_SYS === 'snes') wheelPresetId = 'kart';
+    else if (THIS_SYS === 'arcade') wheelPresetId = 'snes_alt';
     else wheelPresetId = 'classic';
   }
   if (!wheelManualSteer) {

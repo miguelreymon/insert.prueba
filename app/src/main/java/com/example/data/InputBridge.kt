@@ -82,6 +82,26 @@ object InputBridge {
     )
 
     /**
+     * Tabla de asignación para Arcade / FBNeo / MAME / NeoGeo.
+     */
+    val ARCADE_MAP = mapOf(
+        "UP" to KeyEvent.KEYCODE_DPAD_UP,
+        "DOWN" to KeyEvent.KEYCODE_DPAD_DOWN,
+        "LEFT" to KeyEvent.KEYCODE_DPAD_LEFT,
+        "RIGHT" to KeyEvent.KEYCODE_DPAD_RIGHT,
+        "B" to KeyEvent.KEYCODE_BUTTON_A,
+        "A" to KeyEvent.KEYCODE_BUTTON_B,
+        "Y" to KeyEvent.KEYCODE_BUTTON_X,
+        "X" to KeyEvent.KEYCODE_BUTTON_Y,
+        "L" to KeyEvent.KEYCODE_BUTTON_L1,
+        "R" to KeyEvent.KEYCODE_BUTTON_R1,
+        "L2" to KeyEvent.KEYCODE_BUTTON_L2,
+        "R2" to KeyEvent.KEYCODE_BUTTON_R2,
+        "SELECT" to KeyEvent.KEYCODE_BUTTON_SELECT,
+        "START" to KeyEvent.KEYCODE_BUTTON_START
+    )
+
+    /**
      * Respaldo universal por posición física del RetroPad cuando el usuario elige
      * manualmente otra skin de mando distinta al sistema en ejecución.
      */
@@ -127,23 +147,39 @@ object InputBridge {
             id = "ps1",
             assetFile = "pad/pad-ps1.html",
             buttonMap = PS1_MAP
+        ),
+        "arcade" to SystemPadSpec(
+            id = "arcade",
+            assetFile = "pad/pad-arcade.html",
+            buttonMap = ARCADE_MAP
         )
     )
 
     /**
-     * Normaliza el nombre del emulador/sistema/core a una clave de SYSTEM_TABLE ("nes", "snes", "ps1").
+     * Normaliza el nombre del emulador/sistema/core a una clave de SYSTEM_TABLE ("nes", "snes", "ps1", "arcade").
      */
     fun resolveSystemId(systemOrCore: String?): String {
         val raw = systemOrCore?.trim()?.lowercase().orEmpty()
         if (raw.isEmpty()) return "nes"
         return when {
+            raw.contains("ngp") ||
+                raw.contains("neogeo pocket") ||
+                raw.contains("neo geo pocket") ||
+                raw.contains("mednafen_ngp") ||
+                raw.contains("nes") ||
+                raw.contains("famicom") ||
+                raw.contains("fceumm") ||
+                raw == "fc" -> if (raw.contains("snes") || raw.contains("snes9x")) "snes" else "nes"
             raw.contains("snes") ||
                 raw.contains("super") ||
                 raw.contains("sfc") ||
-                raw.contains("snes9x") ||
-                raw.contains("arcade") ||
+                raw.contains("snes9x") -> "snes"
+            raw.contains("arcade") ||
                 raw.contains("fbneo") ||
-                raw.contains("mame") -> "snes"
+                raw.contains("mame") ||
+                raw.contains("neo geo") ||
+                raw.contains("neogeo") ||
+                raw.contains("fba") -> "arcade"
             raw.contains("psp") ||
                 raw.contains("portable") ||
                 raw.contains("ppsspp") ||
@@ -159,13 +195,6 @@ object InputBridge {
                 raw.contains("mupen64") ||
                 raw.contains("parallel_n64") ||
                 raw == "ps" -> "ps1"
-            raw.contains("nes") ||
-                raw.contains("famicom") ||
-                raw.contains("fceumm") ||
-                raw.contains("ngp") ||
-                raw.contains("neogeo pocket") ||
-                raw.contains("mednafen_ngp") ||
-                raw == "fc" -> "nes"
             else -> if (SYSTEM_TABLE.containsKey(raw)) raw else "nes"
         }
     }

@@ -16,7 +16,7 @@
     gba: { core: 'mgba', padSys: 'snes', label: 'Game Boy Advance' },
     genesis: { core: 'genesis_plus_gx', padSys: 'snes', label: 'Mega Drive' },
     ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' },
-    arcade: { core: 'fbneo', padSys: 'snes', label: 'Arcade' }
+    arcade: { core: 'fbneo', padSys: 'arcade', label: 'Arcade' }
   };
 
   const UNIVERSES = [
@@ -182,51 +182,300 @@
     { imgKey: 'metroid', title: 'Tallon IV · 100%', kind: 'Speedrun', color: '#E8501A', meta: 'Tú 19:40 · Nico 18:02', big: '+1:38', small: 'de diferencia' }
   ];
 
-  const FAKE_UPCOMING_CHALLENGES = [
+  const RETOS_SYS_LABELS = {
+    gc: 'GameCube',
+    psvita: 'PS Vita',
+    'xbox-360': 'Xbox 360',
+    wiiu: 'Wii U',
+    ps5: 'PS5',
+    switch: 'Switch',
+    nes: 'NES',
+    snes: 'SNES',
+    wii: 'Wii',
+    ps2: 'PS2',
+    n64: 'N64',
+    ps4: 'PS4',
+    genesis: 'Mega Drive',
+    gba: 'GBA',
+    gbc: 'Game Boy Color',
+    ds: 'DS',
+    pc: 'PC',
+    psx: 'PS1',
+    'xbox-one': 'Xbox One'
+  };
+
+  const RETOS_IMAGES = [
+    '/assets/retos/killzone.webp',
+    '/assets/retos/halo3.webp',
+    '/assets/retos/demons.webp',
+    '/assets/retos/mk8dx.webp',
+    '/assets/retos/gowr.webp',
+    '/assets/retos/bloodborne.webp',
+    '/assets/retos/totk.webp',
+    '/assets/retos/gow.webp',
+    '/assets/retos/eldenring.webp',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Color/master/Named_Boxarts/Pokemon%20-%20Edicion%20Cristal%20(Spain).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_GameCube/master/Named_Boxarts/Super%20Smash%20Bros.%20Melee%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis/master/Named_Boxarts/Sonic%20The%20Hedgehog%20(USA%2C%20Europe).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis/master/Named_Boxarts/Sonic%20The%20Hedgehog%202%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Super%20Mario%20Bros.%203%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Donkey%20Kong%20Country%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/Mario%20Kart%2064%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/Legend%20of%20Zelda%2C%20The%20-%20Ocarina%20of%20Time%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation/master/Named_Boxarts/Crash%20Bandicoot%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/Super%20Mario%2064%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_GameCube/master/Named_Boxarts/Metroid%20Prime%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Wii_U/master/Named_Boxarts/Mario%20Kart%208%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Game_Boy_Advance/master/Named_Boxarts/Metroid%20Fusion%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation_2/master/Named_Boxarts/Grand%20Theft%20Auto%20-%20San%20Andreas%20(USA)%20(v1.03).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Wii/master/Named_Boxarts/Mario%20Kart%20Wii%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Super%20Mario%20Bros.%20(Europe).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation_2/master/Named_Boxarts/Shadow%20of%20the%20Colossus%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_GameCube/master/Named_Boxarts/Super%20Mario%20Sunshine%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Super%20Metroid%20(Japan%2C%20USA)%20(En%2CJa).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Super_Nintendo_Entertainment_System/master/Named_Boxarts/Super%20Mario%20World%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/GoldenEye%20007%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sony_-_PlayStation_2/master/Named_Boxarts/God%20of%20War%20II%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis/master/Named_Boxarts/Gunstar%20Heroes%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_DS/master/Named_Boxarts/New%20Super%20Mario%20Bros.%20(USA).png',
+    'https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_Entertainment_System/master/Named_Boxarts/Metroid%20(USA).png'
+  ];
+
+  const RETOS_IMG_INDEX = {
+    'psvita|Killzone Mercenary': 0,
+    'xbox-360|Halo 3': 1,
+    'ps5|Demon': 2,
+    "ps5|Demon's Souls": 2,
+    'switch|Mario Kart 8 Deluxe': 3,
+    'ps5|God of War Ragnar': 4,
+    'ps4|Bloodborne': 5,
+    'switch|Tears of the Kingdom': 6,
+    'xbox-360|Gears of War': 7,
+    'pc|Elden Ring': 8,
+    'xbox-one|Sea of Thieves': 4,
+    'gbc|Pokémon Cristal': 9,
+    'gc|Super Smash Bros. Melee': 10,
+    'genesis|Sonic the Hedgehog': 11,
+    'genesis|Sonic the Hedgehog 2': 12,
+    'nes|Super Mario Bros. 3': 13,
+    'snes|Donkey Kong Country': 14,
+    'n64|Mario Kart 64': 15,
+    'n64|Ocarina of Time': 16,
+    'psx|Crash Bandicoot': 17,
+    'n64|Super Mario 64': 18,
+    'gc|Metroid Prime': 19,
+    'wiiu|Mario Kart 8': 20,
+    'gba|Metroid Fusion': 21,
+    'ps2|Grand Theft Auto': 22,
+    'wii|Mario Kart Wii': 23,
+    'nes|Super Mario Bros.': 24,
+    'ps2|Shadow of the Colossus': 25,
+    'gc|Super Mario Sunshine': 26,
+    'snes|Super Metroid': 27,
+    'snes|Super Mario World': 28,
+    'n64|GoldenEye': 29,
+    'ps2|God of War II': 30,
+    'genesis|Gunstar Heroes': 31,
+    'ds|New Super Mario Bros': 32,
+    'nes|Metroid': 33
+  };
+
+  const RETOS_ICONS = {
+    bolt: '<path d="M58 8 24 54h24l-6 38 34-48H52z"/>',
+    clock: '<circle cx="50" cy="58" r="33"/><path d="M40 12h20M50 12v13M50 58V38"/>',
+    target: '<circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="25"/><circle cx="50" cy="50" r="9" fill="currentColor"/>',
+    shield: '<path d="M50 9 84 21v29c0 22-16 36-34 42-18-6-34-20-34-42V21z"/>',
+    crown: '<path d="M14 80h72M17 70 10 30l24 20 16-30 16 30 24-20-7 40z"/>',
+    vs: '<text x="50" y="66" font-size="52" font-weight="800" text-anchor="middle" fill="currentColor" stroke="none" font-family="Dosis,sans-serif">VS</text>',
+    arrow: '<path d="M10 50h74M62 28l22 22-22 22"/>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>'
+  };
+
+  const RETOS_MODES = [
     {
-      id: 'sf2_one_hp',
-      title: 'Street Fighter II · Último Aliento',
-      consoleBadge: 'SNES',
-      modeBadge: '1 HP · PRÓXIMAMENTE',
-      description: 'Empiezas cada asalto con la vida parpadeando en rojo y pantalla con zoom dinámico.',
-      objective: 'Gana 3 combates seguidos sin recibir ni un golpe',
-      coverAsset: 'res:cover_tekken_2',
-      accentStart: '#EF4444',
-      accentEnd: '#991B1B'
+      id: 'spd',
+      n: 'Speedrun',
+      cnt: 145,
+      c: '#e52521',
+      c2: '#ff6a4d',
+      ic: 'bolt',
+      av: 'mario',
+      lvl: 3,
+      concept: 'Llega el primero.',
+      d: 'Completa el objetivo del juego en el menor tiempo posible.',
+      mide: 'Tiempo',
+      gana: 'Mejor marca',
+      rules: [
+        'El cronómetro arranca al pulsar el primer botón.',
+        'Cada juego tiene su objetivo y su categoría.',
+        'Cuenta tu mejor marca.'
+      ],
+      g: [
+        ['n64', 'Super Mario 64'],
+        ['nes', 'Super Mario Bros.'],
+        ['n64', 'Ocarina of Time'],
+        ['genesis', 'Sonic the Hedgehog'],
+        ['psx', 'Crash Bandicoot'],
+        ['snes', 'Super Metroid']
+      ]
     },
     {
-      id: 'smw_dark_turbo',
-      title: 'Super Mario World · Velo Oscuro',
-      consoleBadge: 'SNES',
-      modeBadge: 'LINTERNA · PRÓXIMAMENTE',
-      description: 'Recorre Donut Plains completamente a oscuras guiado solo por una linterna temblorosa.',
-      objective: 'Supera el nivel en menos de 01:15',
-      coverAsset: 'res:cover_super_mario_world',
-      accentStart: '#2563EB',
-      accentEnd: '#1E3A8A'
+      id: 'ta',
+      n: 'Time Attack',
+      cnt: 120,
+      c: '#1f7be0',
+      c2: '#5db0ff',
+      ic: 'clock',
+      av: 'sonic',
+      lvl: 3,
+      concept: 'Contra el reloj.',
+      d: 'Cumple el objetivo antes de que se acabe el tiempo que te damos.',
+      mide: 'Tiempo límite',
+      gana: 'Mejor resultado',
+      rules: [
+        'Tienes un tiempo fijo para lograrlo.',
+        'Cada segundo que te sobra suma puntos.',
+        'Un nuevo reto cada semana.'
+      ],
+      g: [
+        ['genesis', 'Sonic the Hedgehog 2'],
+        ['n64', 'Mario Kart 64'],
+        ['wii', 'Mario Kart Wii'],
+        ['snes', 'Super Mario World'],
+        ['gc', 'Super Mario Sunshine'],
+        ['wiiu', 'Mario Kart 8']
+      ]
     },
     {
-      id: 'dkc_earthquake',
-      title: 'Donkey Kong · Barriles Sísmicos',
-      consoleBadge: 'SNES',
-      modeBadge: 'CAOS · PRÓXIMAMENTE',
-      description: 'Cada barril que lanzas provoca un terremoto de pantalla y lluvia de plátanos gigantes.',
-      objective: 'Completa Jungle Hijinxs sin perder a Diddy',
-      coverAsset: 'res:cover_donkey_kong_country',
-      accentStart: '#D97706',
-      accentEnd: '#92400E'
+      id: 'arc',
+      n: 'Arcade',
+      cnt: 180,
+      c: '#c9552b',
+      c2: '#ff9a5a',
+      ic: 'target',
+      av: 'dk',
+      lvl: 2,
+      concept: 'Puntos a lo grande.',
+      d: 'Consigue la puntuación más alta posible en una sola partida.',
+      mide: 'Puntos',
+      gana: 'Récord',
+      rules: [
+        'Una partida, sin pausas.',
+        'Los combos multiplican tus puntos.',
+        'El ranking se renueva cada semana.'
+      ],
+      g: [
+        ['snes', 'Donkey Kong Country'],
+        ['nes', 'Super Mario Bros. 3'],
+        ['genesis', 'Gunstar Heroes'],
+        ['ds', 'New Super Mario Bros'],
+        ['nes', 'Metroid'],
+        ['gbc', 'Pokémon Cristal']
+      ]
     },
     {
-      id: 'metroid_glitch',
-      title: 'Super Metroid · Visor Roto CRT',
-      consoleBadge: 'SNES',
-      modeBadge: 'SUPERVIVENCIA · PRÓXIMAMENTE',
-      description: 'La señal de video cambia aleatoriamente entre blanco y negro, espejo y estática retro.',
-      objective: 'Derrota al jefe inicial con menos de 50 de energía',
-      coverAsset: 'res:cover_super_metroid',
-      accentStart: '#9333EA',
-      accentEnd: '#581C87'
+      id: 'sur',
+      n: 'Survival',
+      cnt: 95,
+      c: '#d6338a',
+      c2: '#ff7fc0',
+      ic: 'shield',
+      av: 'kirby',
+      lvl: 4,
+      concept: 'Aguanta lo que puedas.',
+      d: 'Una sola vida y oleadas sin parar. Cuenta hasta dónde llegas.',
+      mide: 'Oleadas',
+      gana: 'Llegar más lejos',
+      rules: [
+        'Una vida, sin continuar.',
+        'Cada oleada superada puntúa.',
+        'Gana quien llegue más lejos.'
+      ],
+      g: [
+        ['gc', 'Metroid Prime'],
+        ['ps4', 'Bloodborne'],
+        ['xbox-360', 'Gears of War'],
+        ['psvita', 'Killzone Mercenary'],
+        ['xbox-one', 'Sea of Thieves'],
+        ['ps5', "Demon's Souls"]
+      ]
+    },
+    {
+      id: 'boss',
+      n: 'Boss Rush',
+      cnt: 60,
+      c: '#8a4bd8',
+      c2: '#b98cff',
+      ic: 'crown',
+      av: 'metroid',
+      lvl: 5,
+      concept: 'Jefe tras jefe.',
+      d: 'Encadena jefes sin descanso. Gana quien lo hace con menos daño.',
+      mide: 'Daño y tiempo',
+      gana: 'Menos daño',
+      rules: [
+        'Los jefes van seguidos, sin guardar.',
+        'Se mide el daño recibido y el tiempo.',
+        'Hay un tier por cada jefe derrotado.'
+      ],
+      g: [
+        ['ps2', 'Shadow of the Colossus'],
+        ['ps2', 'God of War II'],
+        ['pc', 'Elden Ring'],
+        ['gba', 'Metroid Fusion'],
+        ['ps5', 'God of War Ragnar'],
+        ['switch', 'Tears of the Kingdom']
+      ]
+    },
+    {
+      id: 'duel',
+      n: '1 vs 1',
+      cnt: 70,
+      c: '#2e8a27',
+      c2: '#74c95a',
+      ic: 'vs',
+      av: 'zelda',
+      lvl: 2,
+      concept: 'Reta a un amigo.',
+      d: 'Mismo reto, mismas reglas. Gana quien supere la marca del otro.',
+      mide: 'Marca del rival',
+      gana: 'Superar al amigo',
+      rules: [
+        'Elige a un amigo y un juego.',
+        'Los dos juegan el mismo reto.',
+        'Tienes unos días para responder.'
+      ],
+      g: [
+        ['gc', 'Super Smash Bros. Melee'],
+        ['n64', 'GoldenEye'],
+        ['wii', 'Mario Kart Wii'],
+        ['switch', 'Mario Kart 8 Deluxe'],
+        ['xbox-360', 'Halo 3'],
+        ['ps2', 'Grand Theft Auto']
+      ]
     }
+  ];
+
+  const RETOS_ACTIVE = [
+    { n: 'Any% · Mundo 1', m: 'spd', c: 'n64', gt: 'Super Mario 64', meta: 'Mejor 14:48 · Nico', left: '2d 4h', p: 86 },
+    { n: 'Sonic · Green Hill', m: 'ta', c: 'genesis', gt: 'Sonic the Hedgehog', meta: 'Mejor 0:24 · Dani', left: '12h', p: 23 },
+    { n: 'Barriles · récord', m: 'arc', c: 'snes', gt: 'Donkey Kong Country', meta: 'Mejor 16k · Lucía', left: '3d', p: 142 },
+    { n: 'Aguanta 10 oleadas', m: 'sur', c: 'gc', gt: 'Metroid Prime', meta: 'Mejor 9 · Lucía', left: '5d', p: 38 },
+    { n: 'Boss Rush sin daño', m: 'boss', c: 'ps2', gt: 'Shadow of the Colossus', meta: 'Mejor 2 golpes · Ana', left: '4d', p: 61 },
+    { n: 'Duelo de Smash', m: 'duel', c: 'gc', gt: 'Super Smash Bros. Melee', meta: 'Dani te ha retado', left: '3d', p: 2 },
+    { n: 'Mundo 1-1 en directo', m: 'spd', c: 'nes', gt: 'Super Mario Bros.', meta: 'Mejor 0:19 · Rex', left: '1d 6h', p: 174 },
+    { n: 'Tres copas seguidas', m: 'ta', c: 'n64', gt: 'Mario Kart 64', meta: 'Mejor 4:12 · Luna', left: '2d', p: 118 },
+    { n: 'Combo máximo', m: 'arc', c: 'genesis', gt: 'Gunstar Heroes', meta: 'Mejor 98k · Kirby', left: '6d', p: 47 },
+    { n: 'Un solo tanque', m: 'sur', c: 'psvita', gt: 'Killzone Mercenary', meta: 'Mejor 7 · Maya', left: '5d', p: 29 },
+    { n: 'Cinco jefes seguidos', m: 'boss', c: 'ps4', gt: 'Bloodborne', meta: 'Mejor 4 · Nico', left: '7d', p: 53 },
+    { n: 'Reta a tu mejor amigo', m: 'duel', c: 'wii', gt: 'Mario Kart Wii', meta: 'Tú 1:52 · Dani 1:49', left: '2d', p: 2 }
+  ];
+
+  const RETOS_SOON = [
+    { t: 'Minijuegos', d: 'Partidas cortas para jugar en segundos.', c: '#ff7a1a', c2: '#ffb61e', av: 'ac' },
+    { t: 'Torneos semanales', d: 'Eliminatorias con insignias y rango.', c: '#1f7be0', c2: '#5db0ff', av: 'fox' },
+    { t: 'Reto diario', d: 'Un reto nuevo cada día para todos.', c: '#2e8a27', c2: '#74c95a', av: 'poke' },
+    { t: 'Retos de la comunidad', d: 'Crea tus propios retos y compártelos.', c: '#d6338a', c2: '#ff7fc0', av: 'splat' }
   ];
 
   const RES_ASSET_MAP = {
@@ -259,7 +508,8 @@
     brightness: Math.min(1.2, Math.max(0.4, Number(localStorage.getItem('ic_bright') ?? 0.82))),
     activeView: 'home',
     retosTab: 'global',
-    chRankTab: 'global',
+    retosModeFilter: 'all',
+    lastRetosModeIndex: 0,
     dashboardData: null,
     consolesByKey: new Map(),
     games: [],
@@ -282,6 +532,7 @@
   let loaderTimer = null;
   let clockTimer = null;
   let countAnimRaf = null;
+  let retosCountRaf = null;
   let searchDebounce = null;
   let launchCancelled = false;
 
@@ -779,91 +1030,267 @@
     }, 7000);
   }
 
-  function updateChallengesRankTabs() {
-    const isGlobal = state.chRankTab !== 'amigos';
-    $('#chTabGlobal')?.classList.toggle('active', isGlobal);
-    $('#chTabAmigos')?.classList.toggle('active', !isGlobal);
-    $('#globalChallengesGrid')?.classList.toggle('hidden', !isGlobal);
-    $('#friendsChallengesGrid')?.classList.toggle('hidden', isGlobal);
-    const rankLbl = $('#chRankLabel');
-    const rankNum = $('#chRankNum');
-    if (rankLbl) rankLbl.textContent = isGlobal ? 'Tu puesto' : 'En amigos';
-    if (rankNum) rankNum.textContent = isGlobal ? '#12' : '#2';
+  function retosAvFor(title = '', conLabel = '') {
+    const t = String(title || '').toLowerCase();
+    const c = String(conLabel || '');
+    if (/zelda|ocarina|link|colossus/.test(t)) return 'zelda';
+    if (/mario|kart|smash|3d world/.test(t)) return 'mario';
+    if (/sonic|gunstar/.test(t)) return 'sonic';
+    if (/metroid|killzone/.test(t)) return 'metroid';
+    if (/kirby/.test(t)) return 'kirby';
+    if (/pok/.test(t)) return 'poke';
+    if (/donkey/.test(t)) return 'dk';
+    if (/splatoon/.test(t)) return 'splat';
+    if (/^(ps|vita)/i.test(c)) return 'ps';
+    return '';
+  }
+
+  function retosGameMeta(conKey, title) {
+    const idx = RETOS_IMG_INDEX[`${conKey}|${title}`];
+    const supMatch = findSupabaseGameMatch(title, conKey);
+    const img = (supMatch && supMatch.coverUrl) || (idx !== undefined ? RETOS_IMAGES[idx] : '');
+    return {
+      conKey,
+      t: title,
+      img,
+      con: RETOS_SYS_LABELS[conKey] || conKey.toUpperCase()
+    };
+  }
+
+  function retosAvHtml(avKey, sizePx = 88, ring = 'rgba(120,50,0,.4)') {
+    return `<span class="rp-av" style="--s:calc(${sizePx} * var(--u));--ring:${ring}"><img src="/assets/i2/a_${escapeHtml(avKey)}.webp" alt=""></span>`;
+  }
+
+  function retosFbHtml(g) {
+    const ak = retosAvFor(g.t, g.con);
+    return ak
+      ? `<img class="fb" src="/assets/i2/a_${escapeHtml(ak)}.webp" alt="">`
+      : escapeHtml(String(g.t || '').charAt(0));
+  }
+
+  function retosThHtml(g) {
+    return `<span class="rp-th">${retosFbHtml(g)}${g.img ? `<img referrerpolicy="no-referrer" src="${escapeHtml(g.img)}" alt="" onerror="this.remove()">` : ''}</span>`;
+  }
+
+  function retosSvg(name) {
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${RETOS_ICONS[name] || ''}</svg>`;
+  }
+
+  function drawRetosActiveList() {
+    const listEl = $('#rpList');
+    if (!listEl) return;
+    const f = state.retosModeFilter || 'all';
+    const items = RETOS_ACTIVE.filter((x) => f === 'all' || x.m === f);
+    if (!items.length) {
+      listEl.innerHTML = '<div class="rp-none">No hay retos de este modo ahora mismo.</div>';
+      return;
+    }
+    listEl.innerHTML = items.map((x, i) => {
+      const m = RETOS_MODES.find((mode) => mode.id === x.m) || RETOS_MODES[0];
+      const acIdx = RETOS_ACTIVE.indexOf(x);
+      return `
+        <button type="button" class="rp-row" data-f data-ac="${acIdx}" style="--i:${i};--rc:${m.c}">
+          ${retosAvHtml(m.av, 88)}
+          <div class="rp-ri">
+            <div class="rp-rt">${escapeHtml(x.n)}</div>
+            <div class="rp-rm"><span class="rp-rk">${escapeHtml(m.n)}</span>${escapeHtml(x.gt)}</div>
+            <div class="rp-rm" style="margin-top:calc(3 * var(--u))">${escapeHtml(x.meta)}</div>
+          </div>
+          <div class="rp-rr"><b>${escapeHtml(x.left)}</b><span>${x.p} jugadores</span></div>
+          <span class="rp-rg">${RETOS_ICONS.play}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function launchRetosGame(conKey, title) {
+    const isSmb3 = conKey === 'nes' && /super mario bros\.?\s*3/i.test(title);
+    const match = (isSmb3 && state.games.find((g) => g.id === 'super-mario-bros-3'))
+      || findSupabaseGameMatch(title, conKey);
+
+    if (match && match.webPlayable) {
+      openLaunchOverlay(match, isSmb3 ? { sabotage: true } : undefined);
+      return;
+    }
+
+    const isDemoSystem = Boolean(BROWSER_CORES[conKey]);
+    if (isDemoSystem && state.supabaseConnected === null) {
+      openInfoModal(
+        consoleIconUrl(conKey === 'genesis' ? 'md' : (conKey === 'gbc' ? 'gb' : conKey)),
+        title.toUpperCase(),
+        'Cargando catálogo de juegos… Inténtalo de nuevo en unos segundos.'
+      );
+      return;
+    }
+
+    if (isDemoSystem && state.supabaseConnected === false) {
+      openInfoModal(
+        consoleIconUrl(conKey === 'genesis' ? 'md' : (conKey === 'gbc' ? 'gb' : conKey)),
+        title.toUpperCase(),
+        'No se pudo conectar con el catálogo para descargar la ROM. Pulsa el indicador superior en Home para reintentar.'
+      );
+      return;
+    }
+
+    openApkNotice(RETOS_SYS_LABELS[conKey] || conKey.toUpperCase(), title);
+  }
+
+  function openRetosModeModal(idx) {
+    const m = RETOS_MODES[idx];
+    const rpd = $('#rpd');
+    if (!m || !rpd) return;
+    state.lastRetosModeIndex = idx;
+    const gmList = m.g.map(([ck, title]) => retosGameMeta(ck, title));
+
+    rpd.innerHTML = `
+      <div class="rp-pn" style="--c:${m.c};--c2:${m.c2}">
+        <div class="rp-ph">
+          ${retosSvg(m.ic)}
+          <h3>${escapeHtml(m.n)}</h3>
+          <span>${m.cnt} retos</span>
+          <button type="button" class="rp-x" data-f id="rpX" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>
+        <div class="rp-pb">
+          <div class="rp-pl">
+            <div class="cc">${escapeHtml(m.concept)}</div>
+            <p>${escapeHtml(m.d)}</p>
+            <ul>${m.rules.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
+          </div>
+          <div class="rp-pr">
+            <h4>Elige un juego para empezar</h4>
+            <div class="rp-pg">
+              ${gmList.map((g, n) => `
+                <button type="button" class="rp-g" data-f data-pg="${n}">
+                  ${retosFbHtml(g)}
+                  ${g.img ? `<img referrerpolicy="no-referrer" src="${escapeHtml(g.img)}" alt="${escapeHtml(g.t)}" onerror="this.remove()">` : ''}
+                  <span class="pl">${RETOS_ICONS.play}</span>
+                  <span class="cap">${escapeHtml(g.t)}<small>${escapeHtml(g.con)}</small></span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    rpd.dataset.i = String(idx);
+    rpd.classList.add('on');
+    focusInitialElement();
+  }
+
+  function closeRetosModeModal(skipFocus = false) {
+    const rpd = $('#rpd');
+    if (!rpd || !rpd.classList.contains('on')) return;
+    rpd.classList.remove('on');
+    if (!skipFocus && state.activeView === 'challenges') {
+      const modeCard = $(`.rp-mode[data-m="${state.lastRetosModeIndex || 0}"]`);
+      if (modeCard && isVisible(modeCard)) {
+        setFocused(modeCard, true);
+      } else {
+        focusInitialElement();
+      }
+    }
+  }
+
+  function animateRetosCount(target) {
+    if (retosCountRaf) cancelAnimationFrame(retosCountRaf);
+    const el = $('#rpN1');
+    if (!el) return;
+    const t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, Math.max(0, (now - t0 - 220) / 1150));
+      el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) {
+        retosCountRaf = requestAnimationFrame(tick);
+      } else {
+        el.textContent = String(target);
+        retosCountRaf = null;
+      }
+    };
+    retosCountRaf = requestAnimationFrame(tick);
   }
 
   function renderChallengesScreen() {
-    const recEl = $('#chRecordText');
-    if (recEl) {
-      let best = 0;
-      try { best = Number(localStorage.getItem('ic_tv_smb3_sabotage_best') || 0); } catch (_e) {}
-      recEl.textContent = best > 0
-        ? `${best.toLocaleString('es-ES')} PTS`
-        : 'SABOTAJES';
-    }
-    const smb3Cover = $('#smb3ChallengeCover');
-    if (smb3Cover) {
-      const smb3 = state.games.find((g) => g.id === 'super-mario-bros-3') || findSupabaseGameMatch('Super Mario Bros 3', 'nes');
-      if (smb3 && smb3.coverUrl && smb3Cover.getAttribute('src') !== smb3.coverUrl) {
-        smb3Cover.onerror = () => { smb3Cover.src = '/assets/res/cover_super_mario_world.png'; };
-        smb3Cover.src = smb3.coverUrl;
-      }
+    const view = $('#challengesView');
+    if (view) {
+      view.classList.remove('on', 'go');
+      void view.offsetWidth;
+      view.classList.add('on', 'go');
     }
 
-    const upGrid = $('#upcomingChallengesGrid');
-    if (upGrid) {
-      upGrid.innerHTML = FAKE_UPCOMING_CHALLENGES.map((ch) => `
-        <button type="button" class="sg-row" data-f data-up-id="${escapeHtml(ch.id)}">
-          <div class="sg-cov" style="border-color:${escapeHtml(ch.accentStart)}">
-            <img src="${escapeHtml(resolveAssetUrl(ch.coverAsset))}" alt="${escapeHtml(ch.title)}">
-          </div>
-          <div class="sg-meta">
-            <strong>${escapeHtml(ch.title)}</strong>
-            <div class="sg-sub-row">
-              <span class="sg-sys-pill" style="background:${escapeHtml(ch.accentStart)}">${escapeHtml(ch.consoleBadge)}</span>
-              <span class="sg-time">${escapeHtml(ch.objective)}</span>
+    const rps = $('#rps');
+    if (rps) rps.scrollTop = 0;
+
+    const totalRetos = RETOS_MODES.reduce((acc, m) => acc + m.cnt, 0);
+    const nModesEl = $('#rpNModes');
+    const nGamesEl = $('#rpNGames');
+    if (nModesEl) nModesEl.textContent = String(RETOS_MODES.length);
+    if (nGamesEl) {
+      nGamesEl.textContent = state.games.length > 0
+        ? `${state.games.length.toLocaleString('es-ES')}+`
+        : '1.300+';
+    }
+    animateRetosCount(totalRetos);
+
+    const modesGrid = $('#rpModesGrid');
+    if (modesGrid) {
+      modesGrid.innerHTML = RETOS_MODES.map((m, i) => {
+        const gmList = m.g.map(([ck, title]) => retosGameMeta(ck, title));
+        const stars = `${'★'.repeat(m.lvl)}${'☆'.repeat(5 - m.lvl)}`;
+        return `
+          <button type="button" class="rp-mode rv" data-f data-m="${i}" style="--c:${m.c};--c2:${m.c2};--d:${60 + i * 70}">
+            <div class="rp-ms">
+              ${retosSvg(m.ic)}
+              ${retosAvHtml(m.av, 122, 'rgba(0,0,0,.25)')}
             </div>
-          </div>
-          <span class="ch-up-lock">Pronto</span>
+            <div class="rp-mb">
+              <span class="rp-mtag">Modo · ${m.cnt} retos</span>
+              <h3>${escapeHtml(m.n)}</h3>
+              <p class="rp-mc">${escapeHtml(m.concept)}</p>
+              <p class="rp-md">${escapeHtml(m.d)}</p>
+              <div class="rp-facts">
+                <span><small>Mide</small>${escapeHtml(m.mide)}</span>
+                <span><small>Gana</small>${escapeHtml(m.gana)}</span>
+                <span><small>Dificultad</small>${stars}</span>
+              </div>
+              <div class="rp-mf">
+                ${gmList.slice(0, 3).map(retosThHtml).join('')}
+                <small>y más</small>
+                <span class="rp-go">Ver retos ${retosSvg('arrow')}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    const tabsEl = $('#rpTabs');
+    if (tabsEl) {
+      const f = state.retosModeFilter || 'all';
+      tabsEl.innerHTML = `
+        <button type="button" class="rp-tab ${f === 'all' ? 'on' : ''}" data-f data-ft="all">Todos</button>
+        ${RETOS_MODES.map((m) => `
+          <button type="button" class="rp-tab ${f === m.id ? 'on' : ''}" data-f data-ft="${m.id}" style="--c:${m.c}">
+            <i></i>${escapeHtml(m.n)}
+          </button>
+        `).join('')}
+      `;
+    }
+
+    drawRetosActiveList();
+
+    const soonGrid = $('#rpSoonGrid');
+    if (soonGrid) {
+      soonGrid.innerHTML = RETOS_SOON.map((s, idx) => `
+        <button type="button" class="rp-sc" data-f data-soon="${idx}" style="--c:${s.c};--c2:${s.c2}">
+          ${retosAvHtml(s.av, 132, 'rgba(0,0,0,.22)')}
+          <em>PRÓXIMAMENTE</em>
+          <b>${escapeHtml(s.t)}</b>
+          <p>${escapeHtml(s.d)}</p>
         </button>
       `).join('');
-
-      upGrid.querySelectorAll('.sg-row').forEach((card) => {
-        card.onclick = () => {
-          const ch = FAKE_UPCOMING_CHALLENGES.find((x) => x.id === card.dataset.upId);
-          if (!ch) return;
-          openInfoModal(
-            '/assets/img/star.webp',
-            ch.title.toUpperCase(),
-            `${ch.description}\n\nObjetivo oficial: ${ch.objective}.\n\nEste desafío estará disponible próximamente en la temporada.`
-          );
-        };
-      });
     }
-
-    const renderList = (items) => items.map((c) => `
-      <div class="rt-row">
-        <div class="rt-row-av" style="border-color:${c.color}">
-          <img src="/assets/i2/a_${c.imgKey}.webp" alt="${escapeHtml(c.title)}">
-        </div>
-        <div class="rt-row-mid">
-          <strong>${escapeHtml(c.title)}</strong>
-          <div class="rt-row-sub">
-            <span class="rt-kind-pill" style="background:${c.color}">${escapeHtml(c.kind)}</span>
-            <span class="rt-meta-txt">${escapeHtml(c.meta)}</span>
-          </div>
-        </div>
-        <div class="rt-row-right">
-          <b>${escapeHtml(c.big)}</b>
-          <small>${escapeHtml(c.small)}</small>
-        </div>
-      </div>
-    `).join('');
-
-    const gCol = $('#globalChallengesGrid');
-    const fCol = $('#friendsChallengesGrid');
-    if (gCol) gCol.innerHTML = renderList(GLOBAL_CHALLENGES);
-    if (fCol) fCol.innerHTML = renderList(FRIENDS_CHALLENGES);
-    updateChallengesRankTabs();
   }
 
   // ==================== CONSOLE CAROUSEL ====================
@@ -1035,6 +1462,11 @@
 
     if (state.authenticated && state.activeView === 'console' && state.currentConsoleKey) {
       renderConsoleGamesGrid(state.currentConsoleKey);
+    } else if (state.authenticated && state.activeView === 'challenges') {
+      const nGamesEl = $('#rpNGames');
+      if (nGamesEl && state.games.length > 0) {
+        nGamesEl.textContent = `${state.games.length.toLocaleString('es-ES')}+`;
+      }
     }
   }
 
@@ -1623,12 +2055,14 @@
   function closeAllModalsAndDrawers() {
     $('#drawerBackdrop')?.classList.add('hidden');
     $('#settingsDrawer')?.classList.add('hidden');
+    $('#rpd')?.classList.remove('on');
     ['accountModal', 'infoModal', 'padsModal', 'apkModal', 'launchOverlay'].forEach((id) => {
       $(`#${id}`)?.classList.add('hidden');
     });
   }
 
   function isAnyOverlayOpen() {
+    if ($('#rpd')?.classList.contains('on')) return true;
     const ids = ['launchOverlay', 'apkModal', 'padsModal', 'infoModal', 'accountModal', 'settingsDrawer'];
     return ids.some((id) => {
       const el = $(`#${id}`);
@@ -1761,6 +2195,7 @@
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (padPruneTimer) { clearInterval(padPruneTimer); padPruneTimer = null; }
     if (countAnimRaf) { cancelAnimationFrame(countAnimRaf); countAnimRaf = null; }
+    if (retosCountRaf) { cancelAnimationFrame(retosCountRaf); retosCountRaf = null; }
     if (typeof stopPadNavRepeat === 'function') stopPadNavRepeat();
   }
 
@@ -2340,7 +2775,7 @@
       return;
     }
 
-    const vScroll = el.closest('.cp-scroll, .ch-scroll, .cp-rail');
+    const vScroll = el.closest('.cp-scroll, .rp-scroll, .rp-pn, .cp-rail');
     if (vScroll) {
       const sr = vScroll.getBoundingClientRect();
       const er = el.getBoundingClientRect();
@@ -2365,20 +2800,29 @@
   }
 
   function getActiveScope() {
-    const layerIds = [
+    const topLayers = [
       'launchOverlay',
       'apkModal',
       'padsModal',
       'infoModal',
       'accountModal',
-      'settingsDrawer',
+      'settingsDrawer'
+    ];
+    for (const id of topLayers) {
+      const el = $(`#${id}`);
+      if (el && !el.classList.contains('hidden')) return el;
+    }
+    const rpd = $('#rpd');
+    if (rpd && rpd.classList.contains('on')) return rpd;
+
+    const viewLayers = [
       'challengesView',
       'consoleView',
       'homeView',
       'universeStep',
       'pinStep'
     ];
-    for (const id of layerIds) {
+    for (const id of viewLayers) {
       const el = $(`#${id}`);
       if (el && !el.classList.contains('hidden')) return el;
     }
@@ -2417,8 +2861,11 @@
       } else if (scope.id === 'consoleView') {
         const preferred = $('#hubFeatCard') || candidates[0];
         setFocused(preferred, true);
+      } else if (scope.id === 'rpd') {
+        const preferred = $('.rp-pg .rp-g') || $('#rpX') || candidates[0];
+        setFocused(preferred, true);
       } else if (scope.id === 'challengesView') {
-        const preferred = $('#playSmb3ChallengeBtn') || candidates[0];
+        const preferred = $('.rp-mode') || $('#challengesBackBtn') || candidates[0];
         setFocused(preferred, true);
       } else {
         setFocused(candidates[0], true);
@@ -2801,6 +3248,10 @@
       closeDrawer();
       return;
     }
+    if ($('#rpd')?.classList.contains('on')) {
+      closeRetosModeModal();
+      return;
+    }
     if (state.authenticated) {
       if (state.activeView === 'challenges' || state.activeView === 'console') {
         state.currentConsoleKey = null;
@@ -2984,29 +3435,60 @@
     });
 
     // Challenges Screen
-    $('#challengesBackBtn')?.addEventListener('click', () => showView('home'));
-    $('#chFooterBackBtn')?.addEventListener('click', () => showView('home'));
+    $('#challengesBackBtn')?.addEventListener('click', () => {
+      closeRetosModeModal(true);
+      showView('home');
+    });
     $('#chCfgGearBtn')?.addEventListener('click', openDrawer);
-    $('#chTabGlobal')?.addEventListener('click', () => {
-      state.chRankTab = 'global';
-      updateChallengesRankTabs();
-    });
-    $('#chTabAmigos')?.addEventListener('click', () => {
-      state.chRankTab = 'amigos';
-      updateChallengesRankTabs();
-    });
-    $('#playSmb3ChallengeBtn')?.addEventListener('click', () => {
-      const smb3 = state.games.find((g) => g.id === 'super-mario-bros-3') || findSupabaseGameMatch('Super Mario Bros 3', 'nes');
-      if (smb3 && smb3.webPlayable) {
-        openLaunchOverlay(smb3, { sabotage: true });
-      } else {
-        openInfoModal(
-          '/assets/res/cover_super_mario_world.png',
-          'SUPER MARIO BROS. 3',
-          state.supabaseConnected === false
-            ? 'No se pudo conectar con el catálogo para descargar la ROM de Super Mario Bros. 3. Inténtalo de nuevo en unos segundos.'
-            : 'Cargando catálogo de Super Mario Bros. 3… Inténtalo de nuevo en unos segundos.'
-        );
+    $('#challengesView')?.addEventListener('click', (ev) => {
+      const target = ev.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      if (target.closest('#rpX') || target.id === 'rpd') {
+        closeRetosModeModal();
+        return;
+      }
+
+      const gameTile = target.closest('[data-pg]');
+      if (gameTile) {
+        const modeIdx = Number($('#rpd')?.dataset.i);
+        const mode = RETOS_MODES[modeIdx];
+        const entry = mode?.g?.[Number(gameTile.dataset.pg)];
+        if (entry) launchRetosGame(entry[0], entry[1]);
+        return;
+      }
+
+      const modeBtn = target.closest('[data-m]');
+      if (modeBtn) {
+        openRetosModeModal(Number(modeBtn.dataset.m));
+        return;
+      }
+
+      const tabBtn = target.closest('[data-ft]');
+      if (tabBtn) {
+        state.retosModeFilter = tabBtn.dataset.ft || 'all';
+        $$('#rpTabs [data-ft]').forEach((b) => b.classList.toggle('on', b === tabBtn));
+        drawRetosActiveList();
+        return;
+      }
+
+      const activeBtn = target.closest('[data-ac]');
+      if (activeBtn) {
+        const item = RETOS_ACTIVE[Number(activeBtn.dataset.ac)];
+        if (item) launchRetosGame(item.c, item.gt);
+        return;
+      }
+
+      const soonBtn = target.closest('[data-soon]');
+      if (soonBtn) {
+        const s = RETOS_SOON[Number(soonBtn.dataset.soon)];
+        if (s) {
+          openInfoModal(
+            `/assets/i2/a_${s.av}.webp`,
+            `${s.t.toUpperCase()} · PRÓXIMAMENTE`,
+            `${s.d}\n\nEste nuevo formato llegará próximamente a la sección de Retos de Insert Coins.`
+          );
+        }
       }
     });
 

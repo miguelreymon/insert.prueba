@@ -1072,7 +1072,7 @@
           on: true,
           title: t,
           steer: sys === 'ps1' ? 'analog' : 'dpad',
-          preset: sys === 'nes' ? 'nes' : (sys === 'snes' ? 'kart' : 'classic')
+          preset: sys === 'nes' ? 'nes' : (sys === 'snes' ? 'kart' : (sys === 'arcade' ? 'snes_alt' : 'classic'))
         };
       }
       var wheelHint = detectDrivingHint();

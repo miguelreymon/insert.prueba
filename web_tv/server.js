@@ -45,7 +45,7 @@ const BROWSER_CORES = {
   gba: { core: 'mgba', padSys: 'snes', label: 'Game Boy Advance' },
   genesis: { core: 'genesis_plus_gx', padSys: 'snes', label: 'Mega Drive' },
   ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' },
-  arcade: { core: 'fbneo', padSys: 'snes', label: 'Arcade' }
+  arcade: { core: 'fbneo', padSys: 'arcade', label: 'Arcade' }
 };
 
 const ROM_EXTENSIONS = new Set([
