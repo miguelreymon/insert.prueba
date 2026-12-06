@@ -296,11 +296,16 @@
     for (let i = 0; i < 4; i++) {
       document.body.classList.toggle(`palette-${i}`, state.palette === i);
     }
-    document.documentElement.style.setProperty('--bg-bright', state.brightness.toFixed(2));
+    const b = state.brightness;
+    const brightOverlay = b <= 1
+      ? `rgba(0, 0, 0, ${((1 - b) * 0.88).toFixed(3)})`
+      : `rgba(255, 255, 255, ${((b - 1) * 0.38).toFixed(3)})`;
+    document.documentElement.style.setProperty('--bg-bright', b.toFixed(2));
+    document.documentElement.style.setProperty('--bright-overlay', brightOverlay);
 
     localStorage.setItem('ic_dark', state.themeDark ? '1' : '0');
     localStorage.setItem('ic_palette', String(state.palette));
-    localStorage.setItem('ic_bright', state.brightness.toFixed(2));
+    localStorage.setItem('ic_bright', b.toFixed(2));
 
     $('#toggleLightBtn')?.classList.toggle('active', !state.themeDark);
     $('#toggleDarkBtn')?.classList.toggle('active', state.themeDark);
@@ -371,7 +376,7 @@
       $('#universeStep')?.classList.remove('hidden');
       $('#introUniBg')?.classList.add('on');
       focusInitialElement();
-    }, 360);
+    }, 220);
   }
 
   function handlePinKey(key) {
@@ -430,6 +435,16 @@
     });
   }
 
+  function ensureIntroGifActive(active) {
+    const gifEl = $('.in-gif');
+    if (!gifEl) return;
+    if (active) {
+      if (!gifEl.getAttribute('src')) gifEl.src = '/assets/gifbg.webp';
+    } else {
+      gifEl.removeAttribute('src');
+    }
+  }
+
   function lockToPinScreen() {
     state.authenticated = false;
     try {
@@ -438,6 +453,7 @@
     } catch (_e) {}
     closeAllModalsAndDrawers();
     stopAutoTimers();
+    ensureIntroGifActive(true);
     $('#mainShell')?.classList.add('hidden');
     $('#introScreen')?.classList.remove('hidden', 'fading-out');
     $('#introUniBg')?.classList.remove('on');
@@ -470,8 +486,9 @@
       if (state.authenticated) {
         intro?.classList.add('hidden');
         intro?.classList.remove('fading-out');
+        ensureIntroGifActive(false);
       }
-    }, 380);
+    }, 320);
   }
 
   // ==================== CLOCK & UNIVERSE PROFILE ====================
@@ -1448,6 +1465,7 @@
     if (loaderTimer) { clearTimeout(loaderTimer); loaderTimer = null; }
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (countAnimRaf) { cancelAnimationFrame(countAnimRaf); countAnimRaf = null; }
+    if (typeof stopPadNavRepeat === 'function') stopPadNavRepeat();
   }
 
   async function openLaunchOverlay(game) {
@@ -1648,31 +1666,224 @@
     return 0;
   }
 
+  // ==================== MOBILE QR GAMEPAD MENU CONTROL ====================
+  const PAD_DIR_MAP = {
+    UP: 'ArrowUp',
+    DOWN: 'ArrowDown',
+    LEFT: 'ArrowLeft',
+    RIGHT: 'ArrowRight'
+  };
+  const PAD_CONFIRM_BTNS = new Set(['A', 'CROSS', 'START']);
+  const PAD_BACK_BTNS = new Set(['B', 'CIRCLE', 'SELECT']);
+  const PAD_PREV_SECTION_BTNS = new Set(['L', 'L1']);
+  const PAD_NEXT_SECTION_BTNS = new Set(['R', 'R1']);
+
+  const padNavHeldByCid = new Map();
+  const padAxisDirByCid = new Map();
+  let padNavInitialTimer = null;
+  let padNavRepeatTimer = null;
+  let padNavActiveDir = null;
+
+  function stopPadNavRepeat() {
+    if (padNavInitialTimer) { clearTimeout(padNavInitialTimer); padNavInitialTimer = null; }
+    if (padNavRepeatTimer) { clearInterval(padNavRepeatTimer); padNavRepeatTimer = null; }
+    padNavActiveDir = null;
+  }
+
+  function updatePadNavRepeat(dir) {
+    if (!dir) {
+      stopPadNavRepeat();
+      return;
+    }
+    if (padNavActiveDir === dir) return;
+    stopPadNavRepeat();
+    padNavActiveDir = dir;
+    moveFocus(dir);
+    padNavInitialTimer = setTimeout(() => {
+      padNavInitialTimer = null;
+      if (padNavActiveDir !== dir) return;
+      padNavRepeatTimer = setInterval(() => {
+        if (padNavActiveDir === dir) {
+          moveFocus(dir);
+        } else {
+          stopPadNavRepeat();
+        }
+      }, 105);
+    }, 235);
+  }
+
+  function recomputePadNavDirection() {
+    let chosenDir = null;
+    for (const dir of padNavHeldByCid.values()) {
+      if (dir) { chosenDir = dir; break; }
+    }
+    if (!chosenDir) {
+      for (const dir of padAxisDirByCid.values()) {
+        if (dir) { chosenDir = dir; break; }
+      }
+    }
+    updatePadNavRepeat(chosenDir);
+  }
+
+  function handlePadShoulderJump(isNext) {
+    document.body.classList.add('gamepad-mode');
+    const scope = getActiveScope();
+    if (scope.id === 'pinStep') {
+      handlePinKey(isNext ? 'clear' : 'back');
+      return;
+    }
+    if (scope.id === 'homeView') {
+      const tiles = $$('#consoleCarousel .console-tile').filter(isVisible);
+      if (!tiles.length) return;
+      const curIdx = tiles.indexOf(state.focusedEl);
+      let nextIdx;
+      if (curIdx === -1) {
+        nextIdx = isNext ? Math.min(3, tiles.length - 1) : 0;
+      } else {
+        nextIdx = Math.max(0, Math.min(tiles.length - 1, curIdx + (isNext ? 3 : -3)));
+      }
+      setFocused(tiles[nextIdx]);
+      return;
+    }
+    if (scope.id === 'consoleView') {
+      const inRail = Boolean(state.focusedEl && state.focusedEl.closest('#consoleRail'));
+      if (isNext && !inRail) {
+        if (state.focusedEl && !state.focusedEl.closest('#consoleRail')) {
+          state.lastConsoleMainFocus = state.focusedEl;
+        }
+        const railBtns = $$('#consoleRail .rail-btn').filter(isVisible);
+        const activeRail = railBtns.find((b) => b.classList.contains('active')) || railBtns[0];
+        if (activeRail) setFocused(activeRail);
+      } else if (!isNext && inRail) {
+        const backTarget = (state.lastConsoleMainFocus && isVisible(state.lastConsoleMainFocus))
+          ? state.lastConsoleMainFocus
+          : ($('#hubFeatCard') || getFocusableInScope(scope)[0]);
+        if (backTarget) setFocused(backTarget);
+      } else {
+        // Jump top <-> games grid
+        const inGames = Boolean(state.focusedEl && state.focusedEl.closest('#hubGamesGrid'));
+        if (isNext && !inGames) {
+          const firstGame = $('#hubGamesGrid .poster-card');
+          if (firstGame && isVisible(firstGame)) setFocused(firstGame);
+        } else if (!isNext && inGames) {
+          const topTarget = $('#hubFeatCard') || $('#hubTopListRows .cp-top-row');
+          if (topTarget && isVisible(topTarget)) setFocused(topTarget);
+        }
+      }
+    }
+  }
+
   function handlePadEvent(m) {
     if (!m || !m.t) return;
-    const cid = m.cid;
+    const cid = m.cid || '__pad__';
 
-    if ((m.t === 'join' || (m.t === 'ping' && !state.players.has(cid))) && cid) {
-      const existing = state.players.get(cid);
+    if ((m.t === 'join' || (m.t === 'ping' && !state.players.has(cid))) && m.cid) {
+      const existing = state.players.get(m.cid);
       const player = existing ? existing.player : nextFreePlayer();
       if (!player) {
-        sendPadBroadcast({ t: 'bye', cid, reason: 'Sala completa (máx 4 mandos)' });
+        sendPadBroadcast({ t: 'bye', cid: m.cid, reason: 'Sala completa (máx 4 mandos)' });
         return;
       }
-      state.players.set(cid, {
-        cid,
+      state.players.set(m.cid, {
+        cid: m.cid,
         player,
         sys: m.sys || state.padSys,
         manual: Boolean(m.manual)
       });
-      sendPadBroadcast({ t: 'hello', cid, player, sys: state.padSys, cam: false });
+      sendPadBroadcast({ t: 'hello', cid: m.cid, player, sys: state.padSys, cam: false });
       updatePadsModalUI();
       return;
     }
 
-    if (m.t === 'leave' && cid) {
-      state.players.delete(cid);
+    if (m.t === 'leave' && m.cid) {
+      state.players.delete(m.cid);
+      padNavHeldByCid.delete(m.cid);
+      padAxisDirByCid.delete(m.cid);
+      recomputePadNavDirection();
       updatePadsModalUI();
+      return;
+    }
+
+    if (m.t === 'menu') {
+      stopPadNavRepeat();
+      if (state.authenticated) {
+        closeAllModalsAndDrawers();
+        state.currentConsoleKey = null;
+        showView('home');
+      }
+      return;
+    }
+
+    if (m.t === 'axis' && m.s === 'L') {
+      const ax = Number(m.x || 0);
+      const ay = Number(m.y || 0);
+      const prevDir = padAxisDirByCid.get(cid) || null;
+      const enterTh = 0.52;
+      const exitTh = 0.34;
+      let nextDir = null;
+      if (Math.abs(ax) >= Math.abs(ay)) {
+        if (ax <= -enterTh || (prevDir === 'ArrowLeft' && ax <= -exitTh)) nextDir = 'ArrowLeft';
+        else if (ax >= enterTh || (prevDir === 'ArrowRight' && ax >= exitTh)) nextDir = 'ArrowRight';
+      } else {
+        if (ay <= -enterTh || (prevDir === 'ArrowUp' && ay <= -exitTh)) nextDir = 'ArrowUp';
+        else if (ay >= enterTh || (prevDir === 'ArrowDown' && ay >= exitTh)) nextDir = 'ArrowDown';
+      }
+      if (nextDir !== prevDir) {
+        if (nextDir) padAxisDirByCid.set(cid, nextDir);
+        else padAxisDirByCid.delete(cid);
+        recomputePadNavDirection();
+      }
+      return;
+    }
+
+    if (m.t === 'btn' && m.b) {
+      const btn = String(m.b).toUpperCase();
+      const isDown = Boolean(m.d);
+
+      if (PAD_DIR_MAP[btn]) {
+        const dir = PAD_DIR_MAP[btn];
+        if (isDown) {
+          padNavHeldByCid.set(cid, dir);
+        } else if (padNavHeldByCid.get(cid) === dir) {
+          padNavHeldByCid.delete(cid);
+        }
+        recomputePadNavDirection();
+        return;
+      }
+
+      if (!isDown) return;
+
+      if (PAD_CONFIRM_BTNS.has(btn)) {
+        document.body.classList.add('gamepad-mode');
+        const scope = getActiveScope();
+        const candidates = getFocusableInScope(scope);
+        if (state.focusedEl && candidates.includes(state.focusedEl)) {
+          activateElement(state.focusedEl);
+        } else {
+          focusInitialElement();
+        }
+        return;
+      }
+
+      if (PAD_BACK_BTNS.has(btn)) {
+        document.body.classList.add('gamepad-mode');
+        const onPinGate = !$('#introScreen')?.classList.contains('hidden') && !$('#pinStep')?.classList.contains('hidden');
+        if (onPinGate && !isAnyOverlayOpen()) {
+          handlePinKey('back');
+        } else {
+          handleBackNavigation();
+        }
+        return;
+      }
+
+      if (PAD_NEXT_SECTION_BTNS.has(btn)) {
+        handlePadShoulderJump(true);
+        return;
+      }
+
+      if (PAD_PREV_SECTION_BTNS.has(btn)) {
+        handlePadShoulderJump(false);
+      }
     }
   }
 
@@ -1746,10 +1957,91 @@
   }
 
   // ==================== SMART TV D-PAD SPATIAL NAVIGATION ====================
+  let allowSyntheticClick = false;
+  const activeScrollRafs = new WeakMap();
+
+  function activateElement(el) {
+    if (!el) return;
+    allowSyntheticClick = true;
+    try {
+      el.click();
+    } finally {
+      allowSyntheticClick = false;
+    }
+  }
+
+  function smoothScrollAxis(container, axis, target, durationMs = 105) {
+    if (!container) return;
+    const prevId = activeScrollRafs.get(container);
+    if (prevId) cancelAnimationFrame(prevId);
+
+    const startVal = axis === 'x' ? container.scrollLeft : container.scrollTop;
+    const delta = target - startVal;
+    if (Math.abs(delta) < 2) {
+      if (axis === 'x') container.scrollLeft = target;
+      else container.scrollTop = target;
+      activeScrollRafs.delete(container);
+      return;
+    }
+
+    const startTime = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = startVal + delta * eased;
+      if (axis === 'x') container.scrollLeft = val;
+      else container.scrollTop = val;
+      if (t < 1) {
+        activeScrollRafs.set(container, requestAnimationFrame(tick));
+      } else {
+        activeScrollRafs.delete(container);
+      }
+    };
+    activeScrollRafs.set(container, requestAnimationFrame(tick));
+  }
+
+  function scrollElementIntoViewSnappy(el) {
+    if (!el) return;
+    const hTrack = el.closest('.cons-track');
+    if (hTrack) {
+      const tr = hTrack.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const pad = Math.max(40, tr.width * 0.12);
+      let nextLeft = hTrack.scrollLeft;
+      if (er.left < tr.left + pad) {
+        nextLeft -= (tr.left + pad - er.left);
+      } else if (er.right > tr.right - pad) {
+        nextLeft += (er.right - (tr.right - pad));
+      } else {
+        return;
+      }
+      nextLeft = Math.max(0, Math.min(hTrack.scrollWidth - hTrack.clientWidth, nextLeft));
+      smoothScrollAxis(hTrack, 'x', nextLeft, 95);
+      return;
+    }
+
+    const vScroll = el.closest('.cp-scroll, .ch-scroll, .cp-rail');
+    if (vScroll) {
+      const sr = vScroll.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const pad = vScroll.classList.contains('cp-rail') ? 24 : Math.max(44, sr.height * 0.08);
+      let nextTop = vScroll.scrollTop;
+      if (er.top < sr.top + pad) {
+        nextTop -= (sr.top + pad - er.top);
+      } else if (er.bottom > sr.bottom - pad) {
+        nextTop += (er.bottom - (sr.bottom - pad));
+      } else {
+        return;
+      }
+      nextTop = Math.max(0, Math.min(vScroll.scrollHeight - vScroll.clientHeight, nextTop));
+      smoothScrollAxis(vScroll, 'y', nextTop, 95);
+    }
+  }
+
   function isVisible(el) {
     if (!el || !el.isConnected) return false;
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    return rect.width > 0 && rect.height > 0;
   }
 
   function getActiveScope() {
@@ -1777,16 +2069,17 @@
     return Array.from(scope.querySelectorAll('[data-f]')).filter(isVisible);
   }
 
-  function setFocused(el) {
+  function setFocused(el, skipScroll = false) {
     if (state.focusedEl && state.focusedEl !== el) {
       state.focusedEl.classList.remove('is-focused');
     }
     state.focusedEl = el || null;
     if (el) {
       el.classList.add('is-focused');
-      try {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-      } catch (_e) {}
+      if (state.activeView === 'console' && el.closest('#consoleScroll')) {
+        state.lastConsoleMainFocus = el;
+      }
+      if (!skipScroll) scrollElementIntoViewSnappy(el);
     }
   }
 
@@ -1795,22 +2088,310 @@
       const scope = getActiveScope();
       const candidates = getFocusableInScope(scope);
       if (!candidates.length) {
-        setFocused(null);
+        setFocused(null, true);
         return;
       }
       if (scope.id === 'homeView') {
         const preferred = candidates.find((c) => c.classList.contains('sg-row')) || $('#navHomeBtn') || candidates[0];
-        setFocused(preferred);
+        setFocused(preferred, true);
       } else if (scope.id === 'consoleView') {
         const preferred = $('#hubFeatCard') || candidates[0];
-        setFocused(preferred);
+        setFocused(preferred, true);
       } else if (scope.id === 'challengesView') {
         const preferred = $('#playSmb3ChallengeBtn') || candidates[0];
-        setFocused(preferred);
+        setFocused(preferred, true);
       } else {
-        setFocused(candidates[0]);
+        setFocused(candidates[0], true);
       }
     });
+  }
+
+  function pickClosestByX(targetCx, list) {
+    if (!list.length) return null;
+    let best = list[0];
+    let bestDist = Infinity;
+    for (const el of list) {
+      const r = el.getBoundingClientRect();
+      const d = Math.abs((r.left + r.width / 2) - targetCx);
+      if (d < bestDist) {
+        bestDist = d;
+        best = el;
+      }
+    }
+    return best;
+  }
+
+  function moveInPinStep(cur, dir) {
+    const row1 = $$('#pinStep .kp-row:nth-child(1) .kp-btn').filter(isVisible);
+    const row2 = $$('#pinStep .kp-row:nth-child(2) .kp-btn').filter(isVisible);
+    const actions = [$('#kpBackBtn'), $('#kpClearBtn')].filter(isVisible);
+    const r1Idx = row1.indexOf(cur);
+    const r2Idx = row2.indexOf(cur);
+    const aIdx = actions.indexOf(cur);
+
+    if (r1Idx !== -1) {
+      if (dir === 'ArrowLeft' && r1Idx > 0) return row1[r1Idx - 1];
+      if (dir === 'ArrowRight' && r1Idx < row1.length - 1) return row1[r1Idx + 1];
+      if (dir === 'ArrowDown') return row2[Math.min(r1Idx, row2.length - 1)] || null;
+      return null;
+    }
+    if (r2Idx !== -1) {
+      if (dir === 'ArrowLeft' && r2Idx > 0) return row2[r2Idx - 1];
+      if (dir === 'ArrowRight' && r2Idx < row2.length - 1) return row2[r2Idx + 1];
+      if (dir === 'ArrowUp') return row1[Math.min(r2Idx, row1.length - 1)] || null;
+      if (dir === 'ArrowDown') return actions[r2Idx >= 3 ? Math.min(1, actions.length - 1) : 0] || null;
+      return null;
+    }
+    if (aIdx !== -1) {
+      if (dir === 'ArrowLeft' && aIdx > 0) return actions[aIdx - 1];
+      if (dir === 'ArrowRight' && aIdx < actions.length - 1) return actions[aIdx + 1];
+      if (dir === 'ArrowUp') return row2[aIdx === 0 ? 1 : 3] || row2[0] || null;
+      return null;
+    }
+    return row1[0] || null;
+  }
+
+  function moveInUniverseStep(cur, dir) {
+    const cards = $$('#universeGrid .uni-card').filter(isVisible);
+    const backBtn = $('#backToPinBtn');
+    const cols = 6;
+    const idx = cards.indexOf(cur);
+    if (idx !== -1) {
+      const col = idx % cols;
+      if (dir === 'ArrowLeft' && col > 0) return cards[idx - 1];
+      if (dir === 'ArrowRight' && col < cols - 1 && idx + 1 < cards.length) return cards[idx + 1];
+      if (dir === 'ArrowUp' && idx - cols >= 0) return cards[idx - cols];
+      if (dir === 'ArrowDown') {
+        if (idx + cols < cards.length) return cards[idx + cols];
+        return isVisible(backBtn) ? backBtn : null;
+      }
+      return null;
+    }
+    if (cur === backBtn && dir === 'ArrowUp') {
+      return cards[8] || cards[cards.length - 1] || null;
+    }
+    return cards[0] || null;
+  }
+
+  function moveInHomeView(cur, dir) {
+    const topItems = [
+      $('#navHomeBtn'), $('#navAccountBtn'), $('#navMandosBtn'),
+      $('#navPremiumBtn'), $('#navContactBtn'), $('#supabaseStatusBadge'), $('#cfgGearBtn')
+    ].filter(isVisible);
+    const leftItems = [...$$('#recentGamesList .sg-row'), $('#libraryBtn')].filter(isVisible);
+    const heroAcc = $('#heroAccountBtn');
+    const retosTabs = [$('#retosTabGlobal'), $('#retosTabAmigos')].filter(isVisible);
+    const retosRows = $$('#retosList .rt-row').filter(isVisible);
+    const retosFoots = [$('#retosBtn'), $('#online2PBtn')].filter(isVisible);
+    const tiles = $$('#consoleCarousel .console-tile').filter(isVisible);
+
+    const rect = cur.getBoundingClientRect();
+    const curCx = rect.left + rect.width / 2;
+
+    const firstVisibleTile = () => {
+      const track = $('#consoleCarousel');
+      if (!track || !tiles.length) return tiles[0] || null;
+      const tr = track.getBoundingClientRect();
+      const inView = tiles.filter((t) => {
+        const r = t.getBoundingClientRect();
+        return r.right > tr.left + 20 && r.left < tr.right - 20;
+      });
+      return pickClosestByX(curCx, inView.length ? inView : tiles);
+    };
+
+    const topIdx = topItems.indexOf(cur);
+    if (topIdx !== -1) {
+      if (dir === 'ArrowLeft' && topIdx > 0) return topItems[topIdx - 1];
+      if (dir === 'ArrowRight' && topIdx < topItems.length - 1) return topItems[topIdx + 1];
+      if (dir === 'ArrowDown') {
+        if (topIdx <= 1) return leftItems[0] || heroAcc;
+        if (topIdx <= 3 && isVisible(heroAcc)) return heroAcc;
+        return retosTabs[0] || retosRows[0] || retosFoots[0] || null;
+      }
+      return null;
+    }
+
+    const lIdx = leftItems.indexOf(cur);
+    if (lIdx !== -1) {
+      if (dir === 'ArrowUp') return lIdx > 0 ? leftItems[lIdx - 1] : ($('#navHomeBtn') || topItems[0]);
+      if (dir === 'ArrowDown') return lIdx < leftItems.length - 1 ? leftItems[lIdx + 1] : firstVisibleTile();
+      if (dir === 'ArrowRight') return isVisible(heroAcc) ? heroAcc : (retosRows[Math.min(lIdx, retosRows.length - 1)] || retosFoots[0]);
+      return null;
+    }
+
+    if (cur === heroAcc) {
+      if (dir === 'ArrowUp') return $('#navMandosBtn') || pickClosestByX(curCx, topItems);
+      if (dir === 'ArrowLeft') return $('#libraryBtn') || leftItems[leftItems.length - 1] || null;
+      if (dir === 'ArrowRight') return retosFoots[0] || retosRows[retosRows.length - 1] || null;
+      if (dir === 'ArrowDown') return firstVisibleTile();
+      return null;
+    }
+
+    const tabIdx = retosTabs.indexOf(cur);
+    if (tabIdx !== -1) {
+      if (dir === 'ArrowLeft') return tabIdx > 0 ? retosTabs[tabIdx - 1] : (isVisible(heroAcc) ? heroAcc : leftItems[0]);
+      if (dir === 'ArrowRight' && tabIdx < retosTabs.length - 1) return retosTabs[tabIdx + 1];
+      if (dir === 'ArrowUp') return $('#navContactBtn') || pickClosestByX(curCx, topItems);
+      if (dir === 'ArrowDown') return retosRows[0] || retosFoots[0] || null;
+      return null;
+    }
+
+    const rIdx = retosRows.indexOf(cur);
+    if (rIdx !== -1) {
+      if (dir === 'ArrowUp') return rIdx > 0 ? retosRows[rIdx - 1] : (retosTabs[0] || topItems[topItems.length - 1]);
+      if (dir === 'ArrowDown') return rIdx < retosRows.length - 1 ? retosRows[rIdx + 1] : (retosFoots[0] || firstVisibleTile());
+      if (dir === 'ArrowLeft') return isVisible(heroAcc) ? heroAcc : leftItems[Math.min(rIdx, leftItems.length - 1)];
+      return null;
+    }
+
+    const fIdx = retosFoots.indexOf(cur);
+    if (fIdx !== -1) {
+      if (dir === 'ArrowLeft') return fIdx > 0 ? retosFoots[fIdx - 1] : (isVisible(heroAcc) ? heroAcc : $('#libraryBtn'));
+      if (dir === 'ArrowRight' && fIdx < retosFoots.length - 1) return retosFoots[fIdx + 1];
+      if (dir === 'ArrowUp') return retosRows[retosRows.length - 1] || retosTabs[0] || null;
+      if (dir === 'ArrowDown') return firstVisibleTile();
+      return null;
+    }
+
+    const tIdx = tiles.indexOf(cur);
+    if (tIdx !== -1) {
+      if (dir === 'ArrowLeft' && tIdx > 0) return tiles[tIdx - 1];
+      if (dir === 'ArrowRight' && tIdx < tiles.length - 1) return tiles[tIdx + 1];
+      if (dir === 'ArrowUp') {
+        const vw = window.innerWidth || 1280;
+        if (curCx < vw * 0.36) return $('#libraryBtn') || leftItems[leftItems.length - 1] || heroAcc;
+        if (curCx < vw * 0.64 && isVisible(heroAcc)) return heroAcc;
+        return retosFoots[curCx > vw * 0.8 && retosFoots.length > 1 ? 1 : 0] || retosRows[retosRows.length - 1] || heroAcc;
+      }
+      return null;
+    }
+
+    if (cur === $('#carouselPrevBtn')) {
+      if (dir === 'ArrowRight') return firstVisibleTile();
+      if (dir === 'ArrowUp') return $('#libraryBtn') || leftItems[0];
+      return null;
+    }
+    if (cur === $('#carouselNextBtn')) {
+      if (dir === 'ArrowLeft') return firstVisibleTile();
+      if (dir === 'ArrowUp') return retosFoots[retosFoots.length - 1] || heroAcc;
+      return null;
+    }
+
+    return leftItems[0] || tiles[0] || null;
+  }
+
+  function moveInConsoleView(cur, dir) {
+    const topRows = $$('#hubTopListRows .cp-top-row').filter(isVisible);
+    const featCard = $('#hubFeatCard');
+    const topLibCards = $$('#hubTopLibGrid .poster-card').filter(isVisible);
+    const filterChips = $$('[data-console-filter]').filter(isVisible);
+    const allCards = $$('#hubGamesGrid .poster-card').filter(isVisible);
+    const loadMoreBtn = $('#hubGamesGrid .load-more-btn');
+    const railBtns = $$('#consoleRail .rail-btn').filter(isVisible);
+
+    const enterRail = () => {
+      if (!railBtns.length) return null;
+      state.lastConsoleMainFocus = cur;
+      return railBtns.find((b) => b.classList.contains('active')) || railBtns[0];
+    };
+
+    const rIdx = railBtns.indexOf(cur);
+    if (rIdx !== -1) {
+      if (dir === 'ArrowUp' && rIdx > 0) return railBtns[rIdx - 1];
+      if (dir === 'ArrowDown' && rIdx < railBtns.length - 1) return railBtns[rIdx + 1];
+      if (dir === 'ArrowLeft') {
+        if (state.lastConsoleMainFocus && isVisible(state.lastConsoleMainFocus) && !state.lastConsoleMainFocus.closest('#consoleRail')) {
+          return state.lastConsoleMainFocus;
+        }
+        return isVisible(featCard) ? featCard : (allCards[0] || topLibCards[0] || null);
+      }
+      return null;
+    }
+
+    const trIdx = topRows.indexOf(cur);
+    if (trIdx !== -1) {
+      if (dir === 'ArrowUp' && trIdx > 0) return topRows[trIdx - 1];
+      if (dir === 'ArrowDown') {
+        if (trIdx < topRows.length - 1) return topRows[trIdx + 1];
+        return topLibCards[0] || filterChips[0] || allCards[0] || null;
+      }
+      if (dir === 'ArrowRight') return isVisible(featCard) ? featCard : enterRail();
+      return null;
+    }
+
+    if (cur === featCard) {
+      if (dir === 'ArrowLeft') return topRows[state.topFeatIdx] || topRows[0] || null;
+      if (dir === 'ArrowRight') return enterRail();
+      if (dir === 'ArrowDown') return topLibCards[Math.min(1, topLibCards.length - 1)] || filterChips[0] || allCards[0] || null;
+      return null;
+    }
+
+    const tlIdx = topLibCards.indexOf(cur);
+    if (tlIdx !== -1) {
+      if (dir === 'ArrowLeft' && tlIdx > 0) return topLibCards[tlIdx - 1];
+      if (dir === 'ArrowRight') {
+        return tlIdx < topLibCards.length - 1 ? topLibCards[tlIdx + 1] : enterRail();
+      }
+      if (dir === 'ArrowUp') {
+        if (tlIdx === 0 && topRows.length) return topRows[topRows.length - 1];
+        return isVisible(featCard) ? featCard : (topRows[0] || null);
+      }
+      if (dir === 'ArrowDown') {
+        return filterChips[0] || allCards[Math.min(tlIdx, allCards.length - 1)] || null;
+      }
+      return null;
+    }
+
+    const fcIdx = filterChips.indexOf(cur);
+    if (fcIdx !== -1) {
+      if (dir === 'ArrowLeft' && fcIdx > 0) return filterChips[fcIdx - 1];
+      if (dir === 'ArrowRight') {
+        return fcIdx < filterChips.length - 1 ? filterChips[fcIdx + 1] : enterRail();
+      }
+      if (dir === 'ArrowUp') {
+        return topLibCards[topLibCards.length - 1] || (isVisible(featCard) ? featCard : topRows[topRows.length - 1]) || null;
+      }
+      if (dir === 'ArrowDown') return allCards[0] || null;
+      return null;
+    }
+
+    const gIdx = allCards.indexOf(cur);
+    if (gIdx !== -1) {
+      const cols = 4;
+      const col = gIdx % cols;
+      if (dir === 'ArrowLeft') {
+        return col > 0 ? allCards[gIdx - 1] : null;
+      }
+      if (dir === 'ArrowRight') {
+        if (col < cols - 1 && gIdx + 1 < allCards.length) return allCards[gIdx + 1];
+        return enterRail();
+      }
+      if (dir === 'ArrowUp') {
+        if (gIdx - cols >= 0) return allCards[gIdx - cols];
+        return filterChips[Math.min(col, filterChips.length - 1)] || topLibCards[Math.min(col, topLibCards.length - 1)] || null;
+      }
+      if (dir === 'ArrowDown') {
+        if (gIdx + cols < allCards.length) return allCards[gIdx + cols];
+        // Auto-expand more games seamlessly when navigating down with D-pad
+        if (loadMoreBtn && state.currentConsoleKey) {
+          state.visibleLimit += 24;
+          renderConsoleGamesGrid(state.currentConsoleKey);
+          const refreshed = $$('#hubGamesGrid .poster-card').filter(isVisible);
+          const nextIdx = Math.min(refreshed.length - 1, gIdx + cols);
+          if (nextIdx > gIdx && refreshed[nextIdx]) return refreshed[nextIdx];
+        }
+        return isVisible(loadMoreBtn) ? loadMoreBtn : null;
+      }
+      return null;
+    }
+
+    if (cur === loadMoreBtn) {
+      if (dir === 'ArrowUp') return allCards[allCards.length - 1] || null;
+      if (dir === 'ArrowRight') return enterRail();
+      return null;
+    }
+
+    return isVisible(featCard) ? featCard : (allCards[0] || null);
   }
 
   function moveFocus(dir) {
@@ -1824,6 +2405,21 @@
       return;
     }
 
+    // Section-aware deterministic D-pad navigation for main Smart TV screens
+    let sectionTarget = null;
+    if (scope.id === 'pinStep') sectionTarget = moveInPinStep(state.focusedEl, dir);
+    else if (scope.id === 'universeStep') sectionTarget = moveInUniverseStep(state.focusedEl, dir);
+    else if (scope.id === 'homeView') sectionTarget = moveInHomeView(state.focusedEl, dir);
+    else if (scope.id === 'consoleView') sectionTarget = moveInConsoleView(state.focusedEl, dir);
+
+    if (scope.id === 'pinStep' || scope.id === 'universeStep' || scope.id === 'homeView' || scope.id === 'consoleView') {
+      if (sectionTarget && isVisible(sectionTarget)) {
+        setFocused(sectionTarget);
+      }
+      return;
+    }
+
+    // Geometric spatial fallback for modals, drawer & challenges screen
     const cur = state.focusedEl.getBoundingClientRect();
     const cx = cur.left + cur.width / 2;
     const cy = cur.top + cur.height / 2;
@@ -1859,7 +2455,7 @@
         ortho = Math.abs(dx);
       }
 
-      const score = primary + ortho * 2.2;
+      const score = primary + ortho * 2.1;
       if (score < bestScore) {
         bestScore = score;
         best = cand;
@@ -1909,9 +2505,22 @@
       document.body.classList.remove('gamepad-mode');
     }, { passive: true });
 
-    // Keypad buttons
+    // Keypad buttons — instant pointerdown trigger (zero 300ms click delay) + safe keyboard click support
     $$('.kp-btn[data-key], .kp-mini-btn[data-key]').forEach((btn) => {
-      btn.onclick = () => handlePinKey(btn.dataset.key);
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        btn._pdownAt = performance.now();
+        document.body.classList.remove('gamepad-mode');
+        setFocused(btn, true);
+        handlePinKey(btn.dataset.key);
+      });
+      btn.onclick = () => {
+        if (!allowSyntheticClick && btn._pdownAt && (performance.now() - btn._pdownAt) < 650) {
+          return;
+        }
+        handlePinKey(btn.dataset.key);
+      };
     });
 
     // Global keyboard & TV remote controls
@@ -1950,7 +2559,7 @@
         const candidates = getFocusableInScope(scope);
         if (state.focusedEl && candidates.includes(state.focusedEl) && document.activeElement !== state.focusedEl) {
           e.preventDefault();
-          state.focusedEl.click();
+          activateElement(state.focusedEl);
           return;
         }
       }
@@ -2028,10 +2637,12 @@
 
     // Console Carousel Arrows
     $('#carouselPrevBtn')?.addEventListener('click', () => {
-      $('#consoleCarousel')?.scrollBy({ left: -420, behavior: 'smooth' });
+      const track = $('#consoleCarousel');
+      if (track) smoothScrollAxis(track, 'x', Math.max(0, track.scrollLeft - 420), 140);
     });
     $('#carouselNextBtn')?.addEventListener('click', () => {
-      $('#consoleCarousel')?.scrollBy({ left: 420, behavior: 'smooth' });
+      const track = $('#consoleCarousel');
+      if (track) smoothScrollAxis(track, 'x', Math.min(track.scrollWidth - track.clientWidth, track.scrollLeft + 420), 140);
     });
 
     // Console Hub Filters & Search
@@ -2097,6 +2708,7 @@
     $('#changeUniverseBtn')?.addEventListener('click', () => {
       closeModal('accountModal');
       stopAutoTimers();
+      ensureIntroGifActive(true);
       $('#mainShell')?.classList.add('hidden');
       $('#introScreen')?.classList.remove('hidden', 'fading-out');
       $('#pinStep')?.classList.add('hidden');

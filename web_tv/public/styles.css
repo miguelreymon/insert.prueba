@@ -68,28 +68,27 @@ button, input {
   display: none !important;
 }
 
-/* ==================== TV FOCUS SYSTEM ==================== */
+/* ==================== TV FOCUS SYSTEM (GPU-ONLY COMPOSITING) ==================== */
 [data-f] {
   position: relative;
   outline: none;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  touch-action: manipulation;
+  transition: transform 0.1s cubic-bezier(0.2, 0.9, 0.3, 1);
   cursor: pointer;
 }
 
 [data-f].is-focused,
 [data-f]:focus-visible {
   z-index: 15;
-  transform: scale(1.07);
+  transform: scale(1.06);
   box-shadow:
-    0 0 0 calc(2.2 * var(--u)) #FFFFFF,
-    0 0 0 calc(5.8 * var(--u)) var(--a1),
-    0 calc(10 * var(--u)) calc(26 * var(--u)) rgba(0, 0, 0, 0.35),
-    0 0 calc(20 * var(--u)) var(--a1);
+    0 0 0 calc(2.4 * var(--u)) #FFFFFF,
+    0 0 0 calc(6 * var(--u)) var(--a1);
 }
 
 body:not(.gamepad-mode) [data-f]:hover {
   z-index: 10;
-  transform: scale(1.04);
+  transform: scale(1.03);
 }
 
 /* ==================== 1. INTRO SCREEN ==================== */
@@ -114,6 +113,8 @@ body:not(.gamepad-mode) [data-f]:hover {
   height: 100%;
   object-fit: cover;
   pointer-events: none;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .in-shade {
@@ -121,7 +122,7 @@ body:not(.gamepad-mode) [data-f]:hover {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 50% 50%, rgba(10, 6, 30, 0.10) 0%, rgba(5, 4, 16, 0.62) 100%),
+    radial-gradient(circle at 50% 50%, rgba(10, 6, 30, 0.10) 0%, rgba(5, 4, 16, 0.64) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, transparent 30%, transparent 70%, rgba(0, 0, 0, 0.46) 100%);
 }
 
@@ -130,7 +131,7 @@ body:not(.gamepad-mode) [data-f]:hover {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.65s ease;
+  transition: opacity 0.45s ease;
   background: radial-gradient(circle at 60% 60%, #3A4A1A 0%, #1C2A12 45%, #05080A 100%);
 }
 
@@ -146,11 +147,11 @@ body:not(.gamepad-mode) [data-f]:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: introPop 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+  animation: introPop 0.45s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
 @keyframes introPop {
-  from { opacity: 0; transform: translateY(calc(-40 * var(--u))) scale(0.76); }
+  from { opacity: 0; transform: translateY(calc(-30 * var(--u))) scale(0.84); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -158,7 +159,6 @@ body:not(.gamepad-mode) [data-f]:hover {
   width: calc(690 * var(--u));
   height: calc(105 * var(--u));
   object-fit: contain;
-  filter: drop-shadow(0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, 0.55));
 }
 
 .in-tag {
@@ -188,7 +188,7 @@ body:not(.gamepad-mode) [data-f]:hover {
 
 .kp {
   width: calc(560 * var(--u));
-  background: rgba(14, 16, 28, 0.86);
+  background: rgba(13, 16, 30, 0.92);
   border: calc(4 * var(--u)) solid #FFC928;
   border-radius: calc(34 * var(--u));
   padding: calc(20 * var(--u)) calc(22 * var(--u));
@@ -196,9 +196,8 @@ body:not(.gamepad-mode) [data-f]:hover {
   flex-direction: column;
   align-items: center;
   gap: calc(14 * var(--u));
-  box-shadow: 0 calc(22 * var(--u)) calc(54 * var(--u)) rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(8px);
-  transition: border-color 0.2s ease;
+  box-shadow: 0 calc(16 * var(--u)) calc(32 * var(--u)) rgba(0, 0, 0, 0.6);
+  transform: translateZ(0);
 }
 
 .kp.ok  { border-color: #7DFF8A; }
@@ -221,7 +220,7 @@ body:not(.gamepad-mode) [data-f]:hover {
 }
 
 .kp-code.shake {
-  animation: kpShake 0.34s ease;
+  animation: kpShake 0.3s ease;
 }
 
 @keyframes kpShake {
@@ -243,7 +242,7 @@ body:not(.gamepad-mode) [data-f]:hover {
   font-weight: 800;
   font-size: calc(56 * var(--u));
   color: #2A2008;
-  transition: transform 0.14s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.14s ease, border-color 0.14s ease;
+  transition: transform 0.08s ease;
 }
 
 .kp-slot.filled {
@@ -279,17 +278,20 @@ body:not(.gamepad-mode) [data-f]:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 calc(5 * var(--u)) calc(12 * var(--u)) rgba(20, 23, 42, 0.8);
 }
 
 .kp-btn.is-focused,
 .kp-btn:focus-visible,
 body:not(.gamepad-mode) .kp-btn:hover {
-  transform: translateY(calc(-3 * var(--u))) scale(1.06);
+  transform: translateY(calc(-2 * var(--u))) scale(1.06);
   background: linear-gradient(180deg, #FFD75A 0%, #FFB300 100%);
   border-color: #FFF3B0;
   color: #2A2008;
-  box-shadow: 0 0 0 calc(3 * var(--u)) rgba(255, 243, 176, 0.55), 0 calc(10 * var(--u)) calc(22 * var(--u)) rgba(255, 179, 0, 0.45);
+  box-shadow: 0 0 0 calc(3 * var(--u)) rgba(255, 243, 176, 0.75);
+}
+
+.kp-btn:active {
+  transform: scale(0.95);
 }
 
 .kp-actions {
@@ -399,14 +401,15 @@ body:not(.gamepad-mode) .kp-mini-btn:hover {
   border: calc(2 * var(--u)) solid var(--ring, #6CB4FF);
   color: #FFFFFF;
   text-align: center;
+  contain: layout style;
 }
 
 .uni-card.is-focused,
 .uni-card:focus-visible,
 body:not(.gamepad-mode) .uni-card:hover {
-  transform: translateY(calc(-6 * var(--u))) scale(1.07);
+  transform: translateY(calc(-4 * var(--u))) scale(1.07);
   border: calc(3.5 * var(--u)) solid #FFFFFF;
-  box-shadow: 0 0 0 calc(3 * var(--u)) var(--ring, #6CB4FF), 0 calc(16 * var(--u)) calc(32 * var(--u)) rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--ring, #6CB4FF);
 }
 
 .uni-av-ring {
@@ -484,17 +487,16 @@ body:not(.gamepad-mode) .uni-card:hover {
 
 .home-bg-img {
   position: absolute;
-  inset: calc(-14 * var(--u));
+  inset: 0;
   background: url('/assets/img/fondo.png') center / cover no-repeat;
-  filter: blur(1.5px) brightness(var(--bg-bright));
-  transform: scale(1.03);
-  transition: filter 0.25s ease;
+  transform: translateZ(0);
 }
 
 .home-bg-bright {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  background: var(--bright-overlay, rgba(0, 0, 0, 0.16));
 }
 
 .home-scrim {
@@ -1271,7 +1273,6 @@ body.theme-dark .me-col {
   overflow-x: auto;
   overflow-y: visible;
   scrollbar-width: none;
-  scroll-behavior: smooth;
 }
 
 .cons-track::-webkit-scrollbar {
@@ -1287,11 +1288,12 @@ body.theme-dark .me-col {
   border: 0;
   padding: calc(8 * var(--u)) calc(10 * var(--u));
   background: linear-gradient(180deg, #FFFFFF 0%, #D2DCE7 100%);
-  box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) rgba(10, 20, 40, 0.18);
+  box-shadow: 0 calc(6 * var(--u)) calc(14 * var(--u)) rgba(10, 20, 40, 0.18);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  contain: layout style;
 }
 
 .console-tile img {
@@ -1687,8 +1689,8 @@ body.theme-light .cp-top-row.active {
 }
 
 .cp-feat-blur {
-  filter: blur(22px);
-  transform: scale(1.2);
+  opacity: 0.28;
+  transform: scale(1.06);
 }
 
 .cp-feat-scrim {
@@ -1906,8 +1908,14 @@ body.theme-light .cp-search-input {
   background: linear-gradient(135deg, var(--con-s1, #FF3C4E), var(--con-s2, #FF7A5C));
   overflow: hidden;
   padding: 0;
-  box-shadow: 0 calc(14 * var(--u)) calc(28 * var(--u)) rgba(0, 0, 0, 0.35);
+  box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, 0.3);
   justify-self: center;
+  contain: layout style;
+}
+
+.cp-all-grid .poster-card {
+  content-visibility: auto;
+  contain-intrinsic-size: calc(256 * var(--u)) calc(344 * var(--u));
 }
 
 .poster-card.nes-tall {
@@ -2564,8 +2572,7 @@ body.theme-light .rail-btn.active {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(4, 8, 18, 0.72);
-  backdrop-filter: blur(6px);
+  background: rgba(4, 8, 18, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
