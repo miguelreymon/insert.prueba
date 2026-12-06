@@ -517,10 +517,10 @@
     const accUni = $('#accUniverse');
 
     if (heroAvatar) heroAvatar.src = avatarUrl;
-    if (heroName) heroName.textContent = 'Insert Coins TV';
+    if (heroName) heroName.textContent = 'Invitado';
     if (heroSub) heroSub.textContent = `Universo ${u.name} · ${u.subtitle}`;
     if (accAvatar) accAvatar.src = avatarUrl;
-    if (accName) accName.textContent = 'Insert Coins TV';
+    if (accName) accName.textContent = 'Invitado';
     if (accUni) accUni.textContent = `Universo ${u.name} · Clave Smart TV activa`;
   }
 
@@ -674,6 +674,14 @@
   }
 
   function renderChallengesScreen() {
+    const recEl = $('#chRecordText');
+    if (recEl) {
+      let best = 0;
+      try { best = Number(localStorage.getItem('ic_tv_smb3_sabotage_best') || 0); } catch (_e) {}
+      recEl.textContent = best > 0
+        ? `🏆 RÉCORD SMB3: ${best.toLocaleString('es-ES')} PTS`
+        : '🏆 RÉCORD SMB3: MODO SABOTAJES ACTIVO';
+    }
     const upGrid = $('#upcomingChallengesGrid');
     if (upGrid) {
       upGrid.innerHTML = FAKE_UPCOMING_CHALLENGES.map((ch) => `
@@ -1589,15 +1597,17 @@
     if (typeof stopPadNavRepeat === 'function') stopPadNavRepeat();
   }
 
-  async function openLaunchOverlay(game) {
+  async function openLaunchOverlay(game, opts) {
     if (!state.authenticated || !game) return;
     if (!game.webPlayable) {
       openApkNotice(game.system, game.title);
       return;
     }
 
+    const isSabotage = Boolean(opts && opts.sabotage);
     launchCancelled = false;
     state.selectedGame = game;
+    state.selectedGameSabotage = isSabotage;
     state.padSys = game.padSys || 'snes';
     broadcastPadSkin(state.padSys);
 
@@ -1650,7 +1660,8 @@
         consoleKey: game.consoleKey || 'nes',
         romUrl,
         padSys: game.padSys || 'snes',
-        roomCode
+        roomCode,
+        sabotage: isSabotage
       };
 
       try {
@@ -1671,6 +1682,7 @@
           title: cfg.title,
           rom: cfg.romUrl
         });
+        if (cfg.sabotage) qs.set('sabotage', '1');
         releasePortalMemory();
         window.location.href = `/play?${qs.toString()}`;
       }, 280);
@@ -2763,7 +2775,7 @@
     $('#playSmb3ChallengeBtn')?.addEventListener('click', () => {
       const smb3 = state.games.find((g) => g.id === 'super-mario-bros-3') || findSupabaseGameMatch('Super Mario Bros 3', 'nes');
       if (smb3 && smb3.webPlayable) {
-        openLaunchOverlay(smb3);
+        openLaunchOverlay(smb3, { sabotage: true });
       } else {
         openInfoModal(
           '/assets/res/cover_super_mario_world.png',
@@ -2816,7 +2828,7 @@
     // Launch Overlay actions
     $('#lcCancelBtn')?.addEventListener('click', closeLaunchOverlay);
     $('#lcRetryBtn')?.addEventListener('click', () => {
-      if (state.selectedGame) openLaunchOverlay(state.selectedGame);
+      if (state.selectedGame) openLaunchOverlay(state.selectedGame, { sabotage: Boolean(state.selectedGameSabotage) });
     });
 
     // Generic Modal Close buttons + backdrop click

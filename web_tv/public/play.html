@@ -190,6 +190,229 @@
       font-size: 11px;
       margin-bottom: 12px;
     }
+    /* ==================== MODO SABOTAJES EN DIRECTO ==================== */
+    .sab-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+      overflow: hidden;
+    }
+    .sab-overlay.on { display: block; }
+    .sab-scanlines {
+      position: absolute;
+      inset: 0;
+      display: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 4px,
+        rgba(0, 0, 0, 0.32) 4px,
+        rgba(0, 0, 0, 0.32) 7px
+      );
+    }
+    .sab-flashlight {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+    .sab-quake-border {
+      position: absolute;
+      inset: 0;
+      display: none;
+      border: 6px solid rgba(249, 115, 22, 0.72);
+      box-shadow: inset 0 0 28px rgba(249, 115, 22, 0.45);
+    }
+    .sab-fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+    .sab-hud-top {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(11, 15, 26, 0.86);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .sab-pill.clock {
+      border-color: #facc15;
+      color: #fde047;
+      font-size: 18px;
+      padding: 8px 18px;
+    }
+    .sab-pill.lives {
+      border-color: #ef4444;
+      gap: 5px;
+    }
+    .sab-center-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .sab-banner {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-width: 240px;
+      max-width: 380px;
+      padding: 8px 16px;
+      border-radius: 16px;
+      background: rgba(11, 15, 26, 0.92);
+      border: 2px solid #ef4444;
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .sab-banner.show { display: flex; }
+    .sab-banner-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .sab-banner-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+    .sab-prog-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+    .sab-prog-fill {
+      height: 100%;
+      width: 100%;
+      background: #ef4444;
+    }
+    .sab-warn {
+      display: none;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.92);
+      color: #111827;
+      font-weight: 900;
+      font-size: 13px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .sab-warn.show { display: block; }
+    .sab-hud-bottom {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .sab-action-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1.5px solid rgba(250, 204, 21, 0.5);
+      color: #fde68a;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .sab-result {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(5, 8, 16, 0.9);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+    .sab-result.show { display: grid; }
+    .sab-res-card {
+      width: min(500px, 100%);
+      background: linear-gradient(160deg, #161d31, #0b101d);
+      border: 2px solid #facc15;
+      border-radius: 24px;
+      padding: 24px;
+      text-align: center;
+      color: #fff;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+    .sab-res-rank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #facc15, #f97316);
+      color: #111827;
+      font-size: 34px;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+    .sab-res-card h2 { margin: 0 0 4px; font-size: 22px; }
+    .sab-res-score { font-size: 32px; font-weight: 900; color: #fde047; margin: 6px 0; }
+    .sab-res-verdict { color: #cbd5e1; font-size: 13px; margin: 0 0 14px; line-height: 1.4; }
+    .sab-res-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .sab-stat {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .sab-stat b { display: block; font-size: 16px; color: #fff; }
+    .sab-stat small { color: #94a3b8; font-size: 11px; font-weight: 700; }
+    .sab-res-btns {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .sab-btn-retry {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .sab-btn-exit {
+      background: #26314d;
+      color: #fff;
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 900;
+    }
   </style>
 </head>
 <body>
@@ -210,6 +433,46 @@
 
   <main class="stage-wrap">
     <div id="game"></div>
+    <div id="sabotageOverlay" class="sab-overlay">
+      <div id="sabScanlines" class="sab-scanlines"></div>
+      <div id="sabFlashlight" class="sab-flashlight"></div>
+      <div id="sabQuakeBorder" class="sab-quake-border"></div>
+      <canvas id="sabFxCanvas" class="sab-fx-canvas"></canvas>
+      <div class="sab-hud-top">
+        <div class="sab-pill">🔥 Sabotajes: <span id="sabCountText">0</span></div>
+        <div class="sab-center-col">
+          <div class="sab-pill clock">⏱ <span id="sabTimerText">00:00</span></div>
+          <div id="sabBanner" class="sab-banner">
+            <div class="sab-banner-row"><span id="sabBannerTitle">⚡ SABOTAJE</span> <span id="sabBannerLeft">5.0s</span></div>
+            <div id="sabBannerSub" class="sab-banner-sub"></div>
+            <div class="sab-prog-track"><div id="sabProgFill" class="sab-prog-fill"></div></div>
+          </div>
+          <div id="sabWarn" class="sab-warn">⚠️ ¡Sabotaje en 2s!</div>
+        </div>
+        <div id="sabLivesPill" class="sab-pill lives">❤️❤️❤️❤️</div>
+      </div>
+      <div class="sab-hud-bottom">
+        <button type="button" id="sabTriggerBtn" class="sab-action-btn">⚡ Sabotear ahora</button>
+        <button type="button" id="sabFinishBtn" class="sab-action-btn">🏁 Cerrar y puntuar</button>
+      </div>
+    </div>
+    <div id="sabResultModal" class="sab-result">
+      <div class="sab-res-card">
+        <div id="sabResRank" class="sab-res-rank">S</div>
+        <h2 id="sabResTitle">¡NIVEL COMPLETADO!</h2>
+        <div id="sabResScore" class="sab-res-score">0 PTS</div>
+        <p id="sabResVerdict" class="sab-res-verdict"></p>
+        <div class="sab-res-stats">
+          <div class="sab-stat"><b id="sabStatTime">00:00</b><small>Tiempo</small></div>
+          <div class="sab-stat"><b id="sabStatSurv">0</b><small>Sabotajes</small></div>
+          <div class="sab-stat"><b id="sabStatBest">0</b><small>Récord</small></div>
+        </div>
+        <div class="sab-res-btns">
+          <button type="button" id="sabRetryBtn" class="sab-btn-retry">↻ Jugar de nuevo (A)</button>
+          <button type="button" id="sabExitBtn" class="sab-btn-exit">← Volver (B)</button>
+        </div>
+      </div>
+    </div>
     <div id="liteStatus" class="lite-status">
       <h3 id="liteStatusTitle">Iniciando juego…</h3>
       <p id="liteStatusDesc">Preparando motor ligero para Smart TV…</p>
@@ -294,7 +557,8 @@
         romUrl: qs.get('rom') || (stored && stored.romUrl) || '',
         padSys: qs.get('sys') || (stored && stored.padSys) || 'snes',
         roomCode: (qs.get('room') || (stored && stored.roomCode) || 'PLAY01').toUpperCase(),
-        engine: (qs.get('engine') || '').toLowerCase()
+        engine: (qs.get('engine') || '').toLowerCase(),
+        sabotage: qs.get('sabotage') === '1' || Boolean(stored && stored.sabotage)
       };
     }
 
@@ -523,6 +787,14 @@
       }
 
       function applyButtonNow(playerNum, btn, down) {
+        if (window.__icSabotageResultOpen && down) {
+          if (btn === 'A' || btn === 'CROSS' || btn === 'START') {
+            location.reload();
+          } else if (btn === 'B' || btn === 'CIRCLE') {
+            goBack();
+          }
+          return;
+        }
         if (inputSink && inputSink.unlockAudio) inputSink.unlockAudio();
         if (inputSink && inputSink.onButton) {
           inputSink.onButton(playerNum, btn, down);
@@ -1251,7 +1523,7 @@
           wasmJsRaw = null;
 
           var fceWorkerCode = [
-            'var mod = null, ready = false;',
+            'var mod = null, ready = false, wantRam = false, ramTick = 0;',
             'var vPool = [], aPool = [];',
             'var masks = [0, 0];',
             'var skipVid = false, sentVid = false, audioActive = false;',
@@ -1271,6 +1543,13 @@
             '  skipVid = skipVideo;',
             '  sentVid = false;',
             '  mod._retro_run();',
+            '  if (!skipVideo && wantRam && ready && (++ramTick % 24) === 0 && mod._retro_get_memory_data) {',
+            '    var rp = mod._retro_get_memory_data(2);',
+            '    if (rp) {',
+            '      var u = mod.HEAPU8;',
+            '      postMessage({ t: "ram", tmH: u[rp + 0x05EE], tmT: u[rp + 0x05EF], tmO: u[rp + 0x05F0], scH: u[rp + 0x0715], scM: u[rp + 0x0716], scL: u[rp + 0x0717], pl: u[rp + 0x0726], wd: u[rp + 0x0727], lvM: u[rp + 0x0736], lvL: u[rp + 0x0737] });',
+            '    }',
+            '  }',
             '}',
             'self.onmessage = function (ev) {',
             '  var m = ev.data; if (!m) return;',
@@ -1300,6 +1579,7 @@
             '  if (m.t === "init") {',
             '    hwRate = m.hwRate || 48000;',
             '    audioActive = !!m.active;',
+            '    wantRam = !!m.sabotage;',
             '    self.__icBaseUrl = (m.baseUrl && /^https?:/i.test(m.baseUrl)) ? m.baseUrl : "https://cdn.jsdelivr.net/npm/romdev-core-fceumm@0.13.2/wasm/";',
             '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(245760));',
             '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(8192));',
@@ -1554,13 +1834,15 @@
             }
             if (m.t === 'a') {
               pushAudioSamples(m.b, m.n);
+            } else if (m.t === 'ram' && typeof window.__icSabotageHook === 'function') {
+              window.__icSabotageHook(m);
             }
           };
 
           var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
           var romTransfer = romU8Copy.buffer.slice(romU8Copy.byteOffset, romU8Copy.byteOffset + romU8Copy.byteLength);
           var fceBaseUrl = (location.origin && location.origin !== 'null' && /^https?:/i.test(location.origin)) ? (location.origin + '/') : 'https://cdn.jsdelivr.net/npm/romdev-core-fceumm@0.13.2/wasm/';
-          w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, baseUrl: fceBaseUrl, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
+          w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, baseUrl: fceBaseUrl, hwRate: hwRate, active: isAudioOn, sabotage: !!(cfg.sabotage && isNes) }, [wasmBin, romTransfer]);
           wasmJs = null;
         });
       }
@@ -1578,7 +1860,7 @@
             '  try { importScripts(urls[i]); if (self.jsnes) loaded = true; } catch (_e) {}',
             '}',
             'if (!loaded) { postMessage({ t: "err", msg: "Worker CDN load failed" }); }',
-            'var nes = null, vPool = [], aPool = [], skipVid = false, sentVid = false;',
+            'var nes = null, vPool = [], aPool = [], skipVid = false, sentVid = false, wantRam = false, ramTick = 0;',
             'var curABuf = null, curF32 = null, aLen = 0, audioActive = false;',
             'function beginAudio() {',
             '  curABuf = aPool.pop() || new ArrayBuffer(8192);',
@@ -1596,6 +1878,10 @@
             '  skipVid = skipVideo; sentVid = false;',
             '  if (audioActive && !curABuf) beginAudio();',
             '  aLen = 0; nes.frame(); flushAudio();',
+            '  if (!skipVideo && wantRam && nes && nes.cpu && nes.cpu.mem && (++ramTick % 24) === 0) {',
+            '    var mem = nes.cpu.mem;',
+            '    postMessage({ t: "ram", tmH: mem[0x05EE], tmT: mem[0x05EF], tmO: mem[0x05F0], scH: mem[0x0715], scM: mem[0x0716], scL: mem[0x0717], pl: mem[0x0726], wd: mem[0x0727], lvM: mem[0x0736], lvL: mem[0x0737] });',
+            '  }',
             '}',
             'self.onmessage = function (ev) {',
             '  var m = ev.data; if (!m) return;',
@@ -1617,6 +1903,7 @@
             '  if (m.t === "init") {',
             '    if (!self.jsnes) { postMessage({ t: "err", msg: "JSNES missing" }); return; }',
             '    audioActive = !!m.active;',
+            '    wantRam = !!m.sabotage;',
             '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(245760));',
             '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(8192));',
             '    nes = new self.jsnes.NES({',
@@ -1696,9 +1983,10 @@
             }
             if (m.t === 'v_ack') { if (inFlight > 0) inFlight--; return; }
             if (m.t === 'a') { pushAudioSamples(m.b, m.n); }
+            else if (m.t === 'ram' && typeof window.__icSabotageHook === 'function') { window.__icSabotageHook(m); }
           };
           var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
-          w.postMessage({ t: 'init', rom: romBin, hwRate: hwRate, active: isAudioOn });
+          w.postMessage({ t: 'init', rom: romBin, hwRate: hwRate, active: isAudioOn, sabotage: !!(cfg.sabotage && isNes) });
         });
       }
 
@@ -3114,6 +3402,327 @@
       s.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
       document.body.appendChild(s);
     }
+
+    // ==================== MODO SABOTAJES EN DIRECTO (SMB3 WEB TV) ====================
+    (function initSmb3SabotageMode() {
+      if (!cfg.sabotage || !isNes || activeEngine !== 'jsnes') return;
+      var overlay = document.getElementById('sabotageOverlay');
+      if (!overlay) return;
+      overlay.classList.add('on');
+
+      var TYPES = [
+        { id: 'upside_down', title: '🙃 ¡MUNDO DEL REVÉS!', sub: 'Pantalla invertida 180°', dur: 5000, color: '#ef4444' },
+        { id: 'flashlight', title: '🔦 ¡APAGÓN + LINTERNA!', sub: 'Solo ves por el foco móvil', dur: 6000, color: '#f59e0b' },
+        { id: 'confetti', title: '🎉 ¡LLUVIA DE CONFETI!', sub: 'Emojis y confeti por toda la tele', dur: 5500, color: '#ec4899' },
+        { id: 'grayscale', title: '📺 ¡TELE DE 1985!', sub: 'Blanco y negro con líneas CRT', dur: 5000, color: '#94a3b8' },
+        { id: 'earthquake', title: '🌋 ¡TERREMOTO BOWSER!', sub: 'Temblor sísmico', dur: 4500, color: '#f97316' },
+        { id: 'mirror', title: '🪞 ¡ESPEJO LOCO!', sub: 'Imagen volteada horizontalmente', dur: 5000, color: '#a855f7' }
+      ];
+
+      var countEl = document.getElementById('sabCountText');
+      var timerEl = document.getElementById('sabTimerText');
+      var livesEl = document.getElementById('sabLivesPill');
+      var bannerEl = document.getElementById('sabBanner');
+      var bannerTitleEl = document.getElementById('sabBannerTitle');
+      var bannerLeftEl = document.getElementById('sabBannerLeft');
+      var bannerSubEl = document.getElementById('sabBannerSub');
+      var progFillEl = document.getElementById('sabProgFill');
+      var warnEl = document.getElementById('sabWarn');
+      var scanEl = document.getElementById('sabScanlines');
+      var flashEl = document.getElementById('sabFlashlight');
+      var quakeEl = document.getElementById('sabQuakeBorder');
+      var fxCanvas = document.getElementById('sabFxCanvas');
+      var fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
+      var resModal = document.getElementById('sabResultModal');
+
+      var startAtMs = Date.now();
+      var elapsedMs = 0;
+      var survived = 0;
+      var lives = 4;
+      var maxLives = 4;
+      var livesLost = 0;
+      var world = 1;
+      var gameScoreDelta = 0;
+      var startScore = null;
+      var prevLives = null;
+      var hasStartedGameplay = false;
+      var sawActiveTimer = false;
+      var timerZeroTicks = 0;
+      var gameOverTicks = 0;
+      var finished = false;
+      var activeEv = null;
+      var lastTypeId = null;
+      var nextAutoAt = Date.now() + 7000;
+      var particles = null;
+
+      function fmtDur(ms) {
+        var s = Math.max(0, Math.floor(ms / 1000));
+        var m = Math.floor(s / 60);
+        var rem = s % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (rem < 10 ? '0' : '') + rem;
+      }
+
+      function renderLives() {
+        var slots = Math.max(3, Math.min(4, maxLives));
+        var alive = Math.max(0, Math.min(slots, lives));
+        var out = '';
+        for (var i = 0; i < slots; i++) out += (i < alive ? '❤️' : '🩶');
+        if (livesEl) livesEl.textContent = out;
+      }
+
+      function clearCanvasEffects() {
+        var c = document.getElementById('liteCanvas');
+        if (c) {
+          c.style.transform = '';
+          c.style.filter = '';
+        }
+        if (scanEl) scanEl.style.display = 'none';
+        if (flashEl) flashEl.style.display = 'none';
+        if (quakeEl) quakeEl.style.display = 'none';
+        if (fxCanvas) fxCanvas.style.display = 'none';
+        particles = null;
+      }
+
+      function startSabotage(forced) {
+        if (finished) return;
+        var pool = TYPES.filter(function (t) { return t.id !== lastTypeId; });
+        var picked = forced || pool[Math.floor(Math.random() * pool.length)] || TYPES[0];
+        lastTypeId = picked.id;
+        clearCanvasEffects();
+        activeEv = { type: picked, start: Date.now(), dur: picked.dur };
+        if (warnEl) warnEl.classList.remove('show');
+
+        var c = document.getElementById('liteCanvas');
+        if (picked.id === 'upside_down' && c) {
+          c.style.transform = 'rotate(180deg)';
+        } else if (picked.id === 'mirror' && c) {
+          c.style.transform = 'scaleX(-1)';
+        } else if (picked.id === 'grayscale') {
+          if (c) c.style.filter = 'grayscale(1) contrast(1.25)';
+          if (scanEl) scanEl.style.display = 'block';
+        } else if (picked.id === 'earthquake') {
+          if (quakeEl) quakeEl.style.display = 'block';
+        } else if (picked.id === 'flashlight') {
+          if (flashEl) flashEl.style.display = 'block';
+        } else if (picked.id === 'confetti' && fxCanvas && fxCtx) {
+          fxCanvas.width = window.innerWidth || 1280;
+          fxCanvas.height = window.innerHeight || 720;
+          fxCanvas.style.display = 'block';
+          var palette = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#ec4899', '#a855f7'];
+          var emojis = ['🍄', '🎉', '🔥', '🐢', '🤪', '🪙', '💥', '🎈', '👾'];
+          particles = { rects: [], emos: [] };
+          for (var i = 0; i < 40; i++) {
+            particles.rects.push({
+              x: Math.random(), y: -Math.random() * 0.9,
+              sp: 0.28 + Math.random() * 0.42,
+              w: 10 + Math.random() * 12, h: 16 + Math.random() * 16,
+              color: palette[i % palette.length], rot: Math.random() * 6.28
+            });
+          }
+          for (var j = 0; j < 14; j++) {
+            particles.emos.push({
+              x: 0.06 + Math.random() * 0.88, y: -Math.random() * 0.8,
+              sp: 0.22 + Math.random() * 0.28,
+              ch: emojis[j % emojis.length]
+            });
+          }
+        }
+
+        if (bannerEl) {
+          bannerEl.style.borderColor = picked.color;
+          bannerEl.classList.add('show');
+        }
+        if (bannerTitleEl) bannerTitleEl.textContent = picked.title;
+        if (bannerSubEl) bannerSubEl.textContent = picked.sub;
+        if (progFillEl) progFillEl.style.background = picked.color;
+      }
+
+      function finishChallenge(isVictory) {
+        if (finished) return;
+        finished = true;
+        activeEv = null;
+        clearCanvasEffects();
+        if (bannerEl) bannerEl.classList.remove('show');
+        if (warnEl) warnEl.classList.remove('show');
+        overlay.classList.remove('on');
+        window.__icSabotageResultOpen = true;
+
+        var sec = Math.max(1, Math.floor(elapsedMs / 1000));
+        var base = isVictory ? 3200 : 900;
+        var speed = isVictory ? (Math.max(0, Math.min(160, 180 - sec)) * 18) : 0;
+        var chaos = survived * 520;
+        var noDeath = (isVictory && livesLost === 0) ? 1600 : 0;
+        var pen = livesLost * 450;
+        var cart = Math.max(0, Math.min(1500, Math.floor(gameScoreDelta / 10)));
+        var total = Math.max(150, base + speed + chaos + noDeath + cart - pen);
+
+        var rank = 'C', rTitle = '¡POR LOS PELOS!';
+        if (!isVictory) {
+          rank = total < 2000 ? 'C' : 'B';
+          rTitle = total < 2000 ? '¡NOS PUDIMOS CONTIGO!' : '¡CAÍSTE CON HONOR!';
+        } else if (total >= 8500) { rank = 'S+'; rTitle = '¡LEYENDA DEL CAOS!'; }
+        else if (total >= 6800) { rank = 'S'; rTitle = '¡INQUEBRANTABLE!'; }
+        else if (total >= 5200) { rank = 'A'; rTitle = '¡MAESTRO RETRO!'; }
+        else if (total >= 3600) { rank = 'B'; rTitle = '¡BUEN SUPERVIVIENTE!'; }
+
+        var prevBest = 0;
+        try { prevBest = Number(localStorage.getItem('ic_tv_smb3_sabotage_best') || 0); } catch (_e) {}
+        var best = Math.max(prevBest, total);
+        if (total > prevBest) {
+          try { localStorage.setItem('ic_tv_smb3_sabotage_best', String(best)); } catch (_e) {}
+        }
+
+        document.getElementById('sabResRank').textContent = rank;
+        document.getElementById('sabResTitle').textContent = rTitle;
+        document.getElementById('sabResScore').textContent = total.toLocaleString('es-ES') + ' PTS';
+        document.getElementById('sabResVerdict').textContent = isVictory
+          ? ('¡Nivel superado en ' + fmtDur(elapsedMs) + '! Sobreviviste a ' + survived + ' sabotajes en el Mundo ' + world + '.')
+          : ('Aguantaste ' + survived + ' sabotajes en ' + fmtDur(elapsedMs) + ' antes de perder las vidas.');
+        document.getElementById('sabStatTime').textContent = fmtDur(elapsedMs);
+        document.getElementById('sabStatSurv').textContent = String(survived);
+        document.getElementById('sabStatBest').textContent = best.toLocaleString('es-ES');
+        if (resModal) resModal.classList.add('show');
+      }
+
+      window.__icSabotageHook = function (ram) {
+        if (finished || !ram) return;
+        world = Math.max(1, Math.min(8, (ram.wd || 0) + 1));
+        var mLives = ram.lvM === 0xFF ? 0 : Math.max(0, Math.min(99, ram.lvM || 0));
+        var timer = (ram.tmH <= 9 && ram.tmT <= 9 && ram.tmO <= 9)
+          ? (ram.tmH * 100 + ram.tmT * 10 + ram.tmO)
+          : 0;
+        var score = (((ram.scH || 0) << 16) | ((ram.scM || 0) << 8) | (ram.scL || 0)) * 10;
+        if (score < 0 || score > 9999990) score = 0;
+
+        if (!hasStartedGameplay && timer > 0) {
+          hasStartedGameplay = true;
+          startAtMs = Date.now();
+          lives = mLives;
+          prevLives = mLives;
+          maxLives = Math.max(3, Math.min(4, mLives));
+          startScore = score;
+          renderLives();
+        }
+        if (hasStartedGameplay) {
+          lives = mLives;
+          if (mLives > maxLives) maxLives = Math.max(3, Math.min(4, mLives));
+          if (prevLives !== null && mLives < prevLives) livesLost += (prevLives - mLives);
+          prevLives = mLives;
+          renderLives();
+
+          if (startScore === null) startScore = score;
+          gameScoreDelta = Math.max(0, score - startScore);
+
+          if (timer >= 40) {
+            sawActiveTimer = true;
+            timerZeroTicks = 0;
+          } else if (sawActiveTimer && timer === 0 && mLives > 0 && gameScoreDelta > 0) {
+            timerZeroTicks++;
+            if (timerZeroTicks >= 2) finishChallenge(true);
+          }
+
+          if (mLives === 0) {
+            gameOverTicks++;
+            if (gameOverTicks >= 2) finishChallenge(false);
+          } else {
+            gameOverTicks = 0;
+          }
+        }
+      };
+
+      function tickFx() {
+        if (finished) return;
+        var now = Date.now();
+        elapsedMs = now - startAtMs;
+        if (timerEl) timerEl.textContent = fmtDur(elapsedMs);
+        if (countEl) countEl.textContent = String(survived);
+
+        if (activeEv) {
+          var left = activeEv.dur - (now - activeEv.start);
+          if (left <= 0) {
+            activeEv = null;
+            clearCanvasEffects();
+            if (bannerEl) bannerEl.classList.remove('show');
+            survived++;
+            if (countEl) countEl.textContent = String(survived);
+            nextAutoAt = now + 6500 + Math.floor(Math.random() * 3500);
+          } else {
+            if (bannerLeftEl) bannerLeftEl.textContent = (left / 1000).toFixed(1) + 's';
+            if (progFillEl) progFillEl.style.width = Math.max(0, Math.min(100, (left / activeEv.dur) * 100)) + '%';
+            var t = (now - activeEv.start) / 1000;
+            if (activeEv.type.id === 'earthquake') {
+              var c = document.getElementById('liteCanvas');
+              if (c) {
+                var dx = Math.sin(t * 42) * 16;
+                var dy = Math.cos(t * 58) * 12;
+                var rot = Math.sin(t * 28) * 2.0;
+                c.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(' + rot.toFixed(2) + 'deg) scale(1.03)';
+              }
+            } else if (activeEv.type.id === 'flashlight' && flashEl) {
+              var cx = (50 + 32 * Math.sin(t * 1.45) + 8 * Math.cos(t * 3.1)).toFixed(1);
+              var cy = (52 + 26 * Math.cos(t * 1.15 + 0.8)).toFixed(1);
+              flashEl.style.background = 'radial-gradient(circle 150px at ' + cx + '% ' + cy + '%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 58%, rgba(3,5,9,0.96) 100%)';
+            } else if (activeEv.type.id === 'confetti' && fxCanvas && fxCtx && particles) {
+              var w = fxCanvas.width, h = fxCanvas.height;
+              fxCtx.clearRect(0, 0, w, h);
+              for (var i = 0; i < particles.rects.length; i++) {
+                var p = particles.rects[i];
+                var py = (((p.y + t * p.sp) % 1.2) - 0.1) * h;
+                var px = p.x * w + Math.sin(t * 3 + i) * 22;
+                fxCtx.save();
+                fxCtx.translate(px, py);
+                fxCtx.rotate(p.rot + t * 4);
+                fxCtx.fillStyle = p.color;
+                fxCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                fxCtx.restore();
+              }
+              fxCtx.font = '32px system-ui, sans-serif';
+              for (var j = 0; j < particles.emos.length; j++) {
+                var em = particles.emos[j];
+                var ey = (((em.y + t * em.sp) % 1.2) - 0.1) * h;
+                var ex = em.x * w + Math.cos(t * 2.2 + j) * 26;
+                fxCtx.fillText(em.ch, ex, ey);
+              }
+            }
+          }
+        } else {
+          var until = nextAutoAt - now;
+          if (until <= 0) {
+            startSabotage(null);
+          } else if (until <= 2200) {
+            if (warnEl) {
+              warnEl.textContent = '⚠️ ¡Sabotaje en ' + Math.ceil(until / 1000) + 's!';
+              warnEl.classList.add('show');
+            }
+          } else if (warnEl) {
+            warnEl.classList.remove('show');
+          }
+        }
+        requestAnimationFrame(tickFx);
+      }
+
+      renderLives();
+      document.getElementById('sabTriggerBtn')?.addEventListener('click', function () {
+        if (!finished) startSabotage(null);
+      });
+      document.getElementById('sabFinishBtn')?.addEventListener('click', function () {
+        finishChallenge(true);
+      });
+      document.getElementById('sabRetryBtn')?.addEventListener('click', function () {
+        location.reload();
+      });
+      document.getElementById('sabExitBtn')?.addEventListener('click', goBack);
+      window.addEventListener('keydown', function (e) {
+        if (window.__icSabotageResultOpen) {
+          if (e.key === 'Enter') { e.preventDefault(); location.reload(); }
+          else if (e.key === 'Escape' || e.key === 'BrowserBack') { e.preventDefault(); goBack(); }
+        } else if (e.key === ' ' || e.key === 'm' || e.key === 'M') {
+          e.preventDefault();
+          startSabotage(null);
+        }
+      });
+      requestAnimationFrame(tickFx);
+    })();
 
     // ==================== BOOTSTRAP ====================
     if (!cfg.romUrl) {

@@ -1007,14 +1007,20 @@ body.theme-dark .me-col {
   color: #FFFFFF;
 }
 
-.rt-star-deco {
-  margin-left: auto;
-  margin-right: calc(8 * var(--u));
-  font-size: calc(30 * var(--u));
-  color: rgba(255, 255, 255, 0.28);
+.rt-demo-pill {
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, 0.45);
+  font-weight: 800;
+  font-size: calc(16 * var(--u));
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #FFFFFF;
 }
 
 .rt-active-pill {
+  margin-left: auto;
   padding: calc(4 * var(--u)) calc(14 * var(--u));
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.2);
