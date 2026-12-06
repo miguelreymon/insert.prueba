@@ -578,7 +578,11 @@
     renderRetos();
     renderCarousel();
     showView('home');
-    ensureRoomStarted();
+    try {
+      if (sessionStorage.getItem('ic_room_code')) {
+        ensureRoomStarted();
+      }
+    } catch (_e) {}
     startRetosAutoRotate();
 
     if (!clockTimer) {
@@ -1729,6 +1733,7 @@
   function releasePortalMemory() {
     if (rtReconnectTimer) { clearTimeout(rtReconnectTimer); rtReconnectTimer = null; }
     if (rtHbTimer) { clearInterval(rtHbTimer); rtHbTimer = null; }
+    if (padPruneTimer) { clearInterval(padPruneTimer); padPruneTimer = null; }
     if (rtWs) { try { rtWs.close(); } catch (_e) {} rtWs = null; }
     stopAutoTimers();
     rtConnected = false;
@@ -1738,7 +1743,7 @@
     state.players.clear();
     state.selectedGame = null;
     state.topFeatGames = [];
-    ['#hubGamesGrid', '#hubTopLibGrid', '#hubTopListRows', '#consoleCarousel', '#consoleRail', '#universeGrid', '#qrSvgWrap', '#playersList', '#recentGamesList', '#retosList'].forEach((sel) => {
+    ['#hubGamesGrid', '#hubTopLibGrid', '#hubTopListRows', '#consoleCarousel', '#consoleRail', '#universeGrid', '#qrSvgWrap', '#recentGamesList', '#retosList'].forEach((sel) => {
       const el = $(sel);
       if (el) el.innerHTML = '';
     });
@@ -1754,6 +1759,7 @@
     if (topFeatTimer) { clearInterval(topFeatTimer); topFeatTimer = null; }
     if (loaderTimer) { clearTimeout(loaderTimer); loaderTimer = null; }
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (padPruneTimer) { clearInterval(padPruneTimer); padPruneTimer = null; }
     if (countAnimRaf) { cancelAnimationFrame(countAnimRaf); countAnimRaf = null; }
     if (typeof stopPadNavRepeat === 'function') stopPadNavRepeat();
   }
@@ -1814,7 +1820,12 @@
       if (barFill) barFill.style.width = '78%';
       if (statusText) statusText.textContent = 'Liberando memoria Smart TV y lanzando…';
 
-      const roomCode = state.roomCode || generateRoomCode();
+      let roomCode = state.roomCode;
+      if (!roomCode) {
+        try { roomCode = localStorage.getItem('ic_room_code') || sessionStorage.getItem('ic_room_code') || ''; } catch (_e) {}
+      }
+      if (!roomCode) roomCode = generateRoomCode();
+      state.roomCode = roomCode;
       const cfg = {
         title: game.title,
         core: game.ejsCore || 'fceumm',
@@ -1826,6 +1837,8 @@
       };
 
       try {
+        localStorage.setItem('ic_room_code', roomCode);
+        sessionStorage.setItem('ic_room_code', roomCode);
         sessionStorage.setItem('ic_play_cfg', JSON.stringify(cfg));
         sessionStorage.setItem('ic_tv_auth', UNIQUE_PIN);
         sessionStorage.setItem('ic_from_play', '1');
@@ -1869,11 +1882,12 @@
   let rtRef = 1;
   let rtHbTimer = null;
   let rtReconnectTimer = null;
+  let padPruneTimer = null;
 
   function generateRoomCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let out = '';
-    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
     return out;
   }
 
@@ -1884,7 +1898,7 @@
   function updatePadsModalUI() {
     const roomEl = $('#roomCodeLabel');
     const qrWrap = $('#qrSvgWrap');
-    if (roomEl) roomEl.textContent = state.roomCode || '------';
+    if (roomEl) roomEl.textContent = state.roomCode || '----';
     const url = getPadUrl();
     if (qrWrap && window.InsertCoinsQR) {
       qrWrap.innerHTML = window.InsertCoinsQR.renderSvg(url, { margin: 2 });
@@ -1894,14 +1908,18 @@
     const navDot = $('#padsGreenDot');
     if (navDot) navDot.classList.toggle('hidden', activePlayers.length === 0);
 
-    const playersList = $('#playersList');
-    if (playersList) {
-      playersList.innerHTML = [1, 2, 3, 4].map((pNum) => {
-        const found = activePlayers.find((p) => p.player === pNum);
-        return `<div class="player-slot ${found ? 'on' : ''}">
-          ${found ? `🟢 Jugador ${pNum} (${escapeHtml((found.sys || 'snes').toUpperCase())})` : `⚪ Jugador ${pNum} · Libre`}
-        </div>`;
-      }).join('');
+    const statusEl = $('#padConnStatus');
+    const textEl = $('#padConnText');
+    if (statusEl && textEl) {
+      const connected = activePlayers.length > 0;
+      statusEl.classList.toggle('connected', connected);
+      if (connected) {
+        textEl.textContent = activePlayers.length === 1
+          ? 'Mando conectado'
+          : `${activePlayers.length} mandos conectados`;
+      } else {
+        textEl.textContent = rtConnected ? 'Esperando conexión…' : 'Sincronizando sala…';
+      }
     }
   }
 
@@ -2046,6 +2064,10 @@
     if (!m || !m.t) return;
     const cid = m.cid || '__pad__';
 
+    if (m.cid && state.players.has(m.cid)) {
+      state.players.get(m.cid).lastSeen = Date.now();
+    }
+
     if ((m.t === 'join' || (m.t === 'ping' && !state.players.has(cid))) && m.cid) {
       const existing = state.players.get(m.cid);
       const player = existing ? existing.player : nextFreePlayer();
@@ -2057,10 +2079,15 @@
         cid: m.cid,
         player,
         sys: m.sys || state.padSys,
-        manual: Boolean(m.manual)
+        manual: Boolean(m.manual),
+        lastSeen: Date.now()
       });
       sendPadBroadcast({ t: 'hello', cid: m.cid, player, sys: state.padSys, cam: false });
       updatePadsModalUI();
+      return;
+    }
+
+    if (m.t === 'ping' && m.cid && state.players.has(m.cid)) {
       return;
     }
 
@@ -2159,6 +2186,7 @@
   function connectRealtimeRoom(roomCode) {
     if (rtReconnectTimer) clearTimeout(rtReconnectTimer);
     if (rtHbTimer) clearInterval(rtHbTimer);
+    if (padPruneTimer) clearInterval(padPruneTimer);
     if (rtWs) {
       try { rtWs.close(); } catch (_e) {}
       rtWs = null;
@@ -2166,9 +2194,30 @@
 
     rtConnected = false;
     state.roomCode = roomCode;
-    try { sessionStorage.setItem('ic_room_code', roomCode); } catch (_e) {}
+    try {
+      localStorage.setItem('ic_room_code', roomCode);
+      sessionStorage.setItem('ic_room_code', roomCode);
+    } catch (_e) {}
     state.players.clear();
     updatePadsModalUI();
+
+    padPruneTimer = setInterval(() => {
+      if (!state.players.size) return;
+      const now = Date.now();
+      let changed = false;
+      for (const [cid, p] of state.players.entries()) {
+        if (now - (p.lastSeen || 0) > 22000) {
+          state.players.delete(cid);
+          padNavHeldByCid.delete(cid);
+          padAxisDirByCid.delete(cid);
+          changed = true;
+        }
+      }
+      if (changed) {
+        recomputePadNavDirection();
+        updatePadsModalUI();
+      }
+    }, 5000);
 
     const wsBase = SUPABASE_BASE_URL.replace(/^https:\/\//i, 'wss://');
     const url = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_KEY)}&vsn=1.0.0`;
@@ -2220,7 +2269,9 @@
   function ensureRoomStarted() {
     if (!state.roomCode) {
       let savedRoom = '';
-      try { savedRoom = sessionStorage.getItem('ic_room_code') || ''; } catch (_e) {}
+      try {
+        savedRoom = localStorage.getItem('ic_room_code') || sessionStorage.getItem('ic_room_code') || '';
+      } catch (_e) {}
       connectRealtimeRoom(savedRoom || generateRoomCode());
     }
   }
@@ -2865,6 +2916,7 @@
       openModal('accountModal');
     });
     $('#navMandosBtn')?.addEventListener('click', () => {
+      ensureRoomStarted();
       updatePadsModalUI();
       openModal('padsModal');
     });
@@ -2978,9 +3030,6 @@
       state.brightness = Math.max(0.4, Number((state.brightness - 0.1).toFixed(2)));
       applyTheme();
     });
-
-    // Pads Modal
-    $('#regenRoomBtn')?.addEventListener('click', () => connectRealtimeRoom(generateRoomCode()));
 
     // Launch Overlay actions
     $('#lcCancelBtn')?.addEventListener('click', closeLaunchOverlay);

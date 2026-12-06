@@ -518,33 +518,26 @@
   </div>
 
   <!-- ========== MODAL CONECTAR MANDOS (QR EN TIEMPO REAL) ========== -->
-  <div id="padsModal" class="tv-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Conectar mandos móviles">
+  <div id="padsModal" class="tv-modal-backdrop pads-backdrop hidden" role="dialog" aria-modal="true" aria-label="Conecta tu móvil como mando">
     <div class="tv-modal-card pads-modal-card">
-      <div class="pads-head">
-        <div>
-          <h2>📱 Conectar Mandos Móviles</h2>
-          <p class="tv-modal-sub">Escanea el código QR con la cámara de tu móvil para usarlo como mando inalámbrico en la tele.</p>
-        </div>
-        <button type="button" class="tv-close-x" data-close="padsModal" data-f aria-label="Cerrar">✕</button>
+      <h2 class="pads-title">CONECTA TU MÓVIL COMO MANDO</h2>
+      <p class="tv-modal-sub pads-sub">Abre la cámara de tu móvil y escanea el código</p>
+
+      <div class="qr-box">
+        <div id="qrSvgWrap" class="qr-svg"></div>
+        <div class="qr-scan-line" aria-hidden="true"></div>
       </div>
 
-      <div class="pads-body">
-        <div class="qr-box">
-          <div id="qrSvgWrap" class="qr-svg"></div>
-          <div class="room-code-pill">
-            <span>CÓDIGO DE SALA</span>
-            <strong id="roomCodeLabel">------</strong>
-          </div>
-          <button type="button" id="regenRoomBtn" class="tv-btn-dark small" data-f>↻ Nuevo código</button>
-        </div>
-
-        <div class="pads-info">
-          <div class="connected-players">
-            <h4>Jugadores conectados (máx. 4)</h4>
-            <div id="playersList" class="players-slots"></div>
-          </div>
-        </div>
+      <div class="room-code-pill">
+        <strong id="roomCodeLabel">----</strong>
       </div>
+
+      <div id="padConnStatus" class="pad-conn-status" aria-live="polite">
+        <span class="pad-conn-dot"></span>
+        <span id="padConnText">Esperando conexión…</span>
+      </div>
+
+      <button type="button" id="padsCloseBtn" class="tv-btn-accent pads-close-btn" data-close="padsModal" data-f>Cerrar</button>
     </div>
   </div>
 
