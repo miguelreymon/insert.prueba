@@ -1246,7 +1246,7 @@
           var wasmJs = wasmJsRaw
             .replace(/var ENVIRONMENT_IS_NODE=true;/g, 'var ENVIRONMENT_IS_NODE=false;')
             .replace(/await import\("module"\)/g, '({})')
-            .replace(/import\.meta\.url/g, 'self.location.href')
+            .replace(/import\.meta\.url/g, 'self.__icBaseUrl')
             .replace(/export default create_fceumm;?\s*$/, '');
           wasmJsRaw = null;
 
@@ -1300,12 +1300,13 @@
             '  if (m.t === "init") {',
             '    hwRate = m.hwRate || 48000;',
             '    audioActive = !!m.active;',
+            '    self.__icBaseUrl = (m.baseUrl && /^https?:/i.test(m.baseUrl)) ? m.baseUrl : "https://cdn.jsdelivr.net/npm/romdev-core-fceumm@0.13.2/wasm/";',
             '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(245760));',
             '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(8192));',
             '    try { (0, eval)(m.wasmJs); m.wasmJs = null; } catch (ex) {',
             '      postMessage({ t: "err", msg: "Eval WASM glue failed" }); return;',
             '    }',
-            '    create_fceumm({ wasmBinary: new Uint8Array(m.wasmBin), print: function(){}, printErr: function(){} }).then(function (inst) {',
+            '    create_fceumm({ wasmBinary: new Uint8Array(m.wasmBin), locateFile: function(p){ return p; }, print: function(){}, printErr: function(){} }).then(function (inst) {',
             '      mod = inst; m.wasmBin = null;',
             '      var romU8 = new Uint8Array(m.rom);',
             '      try { mod.FS.mkdir("/roms"); } catch (_e) {}',
@@ -1558,7 +1559,8 @@
 
           var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
           var romTransfer = romU8Copy.buffer.slice(romU8Copy.byteOffset, romU8Copy.byteOffset + romU8Copy.byteLength);
-          w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
+          var fceBaseUrl = (location.origin && location.origin !== 'null' && /^https?:/i.test(location.origin)) ? (location.origin + '/') : 'https://cdn.jsdelivr.net/npm/romdev-core-fceumm@0.13.2/wasm/';
+          w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, baseUrl: fceBaseUrl, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
           wasmJs = null;
         });
       }
@@ -2078,7 +2080,7 @@
       var wasmJs = wasmJsRaw
         .replace(/var ENVIRONMENT_IS_NODE=true;/g, 'var ENVIRONMENT_IS_NODE=false;')
         .replace(/await import\("module"\)/g, '({})')
-        .replace(/import\.meta\.url/g, 'self.location.href')
+        .replace(/import\.meta\.url/g, 'self.__icBaseUrl')
         .replace(/export default create_snes9x;?\s*$/, '');
       wasmJsRaw = null;
 
@@ -2140,12 +2142,13 @@
         '  if (m.t === "init") {',
         '    hwRate = m.hwRate || 48000;',
         '    audioActive = !!m.active;',
+        '    self.__icBaseUrl = (m.baseUrl && /^https?:/i.test(m.baseUrl)) ? m.baseUrl : "https://cdn.jsdelivr.net/npm/romdev-platform-snes@0.12.2/wasm/";',
         '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(V_CAP));',
         '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(16384));',
         '    try { (0, eval)(m.wasmJs); m.wasmJs = null; } catch (ex) {',
         '      postMessage({ t: "err", msg: "Eval SNES WASM glue failed" }); return;',
         '    }',
-        '    create_snes9x({ wasmBinary: new Uint8Array(m.wasmBin), print: function(){}, printErr: function(){} }).then(function (inst) {',
+        '    create_snes9x({ wasmBinary: new Uint8Array(m.wasmBin), locateFile: function(p){ return p; }, print: function(){}, printErr: function(){} }).then(function (inst) {',
         '      mod = inst; m.wasmBin = null;',
         '      var romU8 = new Uint8Array(m.rom);',
         '      try { mod.FS.mkdir("/roms"); } catch (_e) {}',
@@ -2434,7 +2437,8 @@
         var romTransfer = romU8.buffer.slice(romU8.byteOffset, romU8.byteOffset + romU8.byteLength);
         romBytes = null;
         romU8 = null;
-        w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
+        var snesBaseUrl = (location.origin && location.origin !== 'null' && /^https?:/i.test(location.origin)) ? (location.origin + '/') : 'https://cdn.jsdelivr.net/npm/romdev-platform-snes@0.12.2/wasm/';
+        w.postMessage({ t: 'init', wasmJs: wasmJs, wasmBin: wasmBin, rom: romTransfer, baseUrl: snesBaseUrl, hwRate: hwRate, active: isAudioOn }, [wasmBin, romTransfer]);
         wasmJs = null;
       });
     }
@@ -2765,7 +2769,7 @@
       var wasmJs = wasmJsRaw
         .replace(/var ENVIRONMENT_IS_NODE\s*=\s*[^;]+;/g, 'var ENVIRONMENT_IS_NODE=false;')
         .replace(/await import\("module"\)/g, '({})')
-        .replace(/import\.meta\.url/g, 'self.location.href')
+        .replace(/import\.meta\.url/g, 'self.__icBaseUrl')
         .replace(/export default fbneo;?\s*$/, '');
       wasmJsRaw = null;
 
@@ -2779,7 +2783,7 @@
         'if (!self.removeEventListener) self.removeEventListener = noop;',
         'if (typeof screen === "undefined") { var screen = { width: 1280, height: 720 }; }',
         'if (typeof document === "undefined") {',
-        '  var document = { title: "", URL: self.location.href, addEventListener: noop, removeEventListener: noop, getElementById: function(){ return null; }, querySelector: function(){ return null; }, createElement: function(){ return dummyEl; }, body: dummyEl, documentElement: dummyEl };',
+        '  var document = { title: "", URL: "https://localhost/", addEventListener: noop, removeEventListener: noop, getElementById: function(){ return null; }, querySelector: function(){ return null; }, createElement: function(){ return dummyEl; }, body: dummyEl, documentElement: dummyEl };',
         '}',
         'var mod = null, ready = false;',
         'var vPool = [], aPool = [], V_CAP = 2097152;',
@@ -2830,6 +2834,8 @@
         '  if (m.t === "init") {',
         '    hwRate = m.hwRate || 48000;',
         '    audioActive = !!m.active;',
+        '    self.__icBaseUrl = (m.baseUrl && /^https?:/i.test(m.baseUrl)) ? m.baseUrl : "https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/";',
+        '    if (typeof document !== "undefined" && document.URL) document.URL = self.__icBaseUrl;',
         '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(V_CAP));',
         '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(16384));',
         '    try { (0, eval)(m.wasmJs); m.wasmJs = null; } catch (ex) {',
@@ -2842,6 +2848,7 @@
         '    var logErrs = [];',
         '    fbneo({',
         '      wasmBinary: new Uint8Array(m.wasmBin),',
+        '      locateFile: function (p) { return p; },',
         '      print: noop,',
         '      printErr: function (s) { if (s && logErrs.length < 8 && /not found|error/i.test(s)) logErrs.push(String(s)); },',
         '      start: function () {',
@@ -3073,6 +3080,7 @@
           biosBytes = null;
           transferList.push(biosTransfer);
         }
+        var arcBaseUrl = (location.origin && location.origin !== 'null' && /^https?:/i.test(location.origin)) ? (location.origin + '/') : 'https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/';
         w.postMessage({
           t: 'init',
           wasmJs: wasmJs,
@@ -3080,6 +3088,7 @@
           rom: romTransfer,
           bios: biosTransfer,
           romName: romName,
+          baseUrl: arcBaseUrl,
           hwRate: hwRate,
           active: isAudioOn
         }, transferList);
