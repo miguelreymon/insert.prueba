@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.withCharset
 import io.ktor.server.application.call
 import io.ktor.server.application.install
@@ -16,6 +17,7 @@ import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -66,7 +68,21 @@ class PadServer(
                 }
             }
         }
+
+        fun normalizeMemeId(raw: String): String {
+            return when (raw.trim().lowercase()) {
+                "monkey", "dance", "spit" -> raw.trim().lowercase()
+                else -> "monkey"
+            }
+        }
     }
+
+    data class MemeEvent(
+        val senderPlayer: Int,
+        val targetPlayer: Int,
+        val memeId: String,
+        val timestampMs: Long
+    )
 
     private data class RemoteClientInfo(
         val cid: String,
@@ -99,6 +115,9 @@ class PadServer(
     private val _cameraFrames = MutableStateFlow<Map<Int, ImageBitmap>>(emptyMap())
     val cameraFrames: StateFlow<Map<Int, ImageBitmap>> = _cameraFrames.asStateFlow()
 
+    private val _activeMemes = MutableStateFlow<Map<Int, MemeEvent>>(emptyMap())
+    val activeMemes: StateFlow<Map<Int, MemeEvent>> = _activeMemes.asStateFlow()
+
     private val sessions = ConcurrentHashMap<Int, DefaultWebSocketSession>()
     private val remoteClients = ConcurrentHashMap<Int, RemoteClientInfo>()
     private val pressed = ConcurrentHashMap<Int, MutableSet<String>>()
@@ -114,6 +133,8 @@ class PadServer(
     private var inGameplay: Boolean = false
     @Volatile
     var onLocalCameraFrameBase64: ((playerNum: Int, base64: String) -> Unit)? = null
+    @Volatile
+    var onLocalMemeReceived: ((playerNum: Int, memeId: String) -> Unit)? = null
 
     private var engine: EmbeddedServer<*, *>? = null
     private var reaperJob: Job? = null
@@ -221,6 +242,23 @@ class PadServer(
                             }
                         }
 
+                        get("/assets/memes/{file}") {
+                            call.response.headers.append("Access-Control-Allow-Origin", "*")
+                            val safeName = call.parameters["file"]?.trim()?.substringAfterLast('/').orEmpty()
+                            if (!Regex("^[a-zA-Z0-9_-]+\\.gif$").matches(safeName)) {
+                                call.respondText("Not found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                                return@get
+                            }
+                            val bytes = runCatching {
+                                appContext.assets.open("memes/$safeName").use { it.readBytes() }
+                            }.getOrNull()
+                            if (bytes != null) {
+                                call.respondBytes(bytes, ContentType.Image.GIF)
+                            } else {
+                                call.respondText("Not found", ContentType.Text.Plain, HttpStatusCode.NotFound)
+                            }
+                        }
+
                         webSocket("/ws") {
                             val slot = (0..3).firstOrNull {
                                 !sessions.containsKey(it) && !remoteClients.containsKey(it)
@@ -306,6 +344,7 @@ class PadServer(
             remoteClients.remove(slot)
         }
         removeCameraFrame(slot + 1)
+        _activeMemes.value = _activeMemes.value - (slot + 1)
         refreshConnectedPlayers()
     }
 
@@ -433,8 +472,36 @@ class PadServer(
                     removeCameraFrame(slot + 1)
                 }
             }
+            "cam_prank" -> {
+                val memeId = normalizeMemeId(json.optString("prank", ""))
+                val senderPlayer = slot + 1
+                triggerMemeForOtherPlayer(senderPlayer, memeId)
+                onLocalMemeReceived?.invoke(senderPlayer, memeId)
+            }
             "ping" -> {
                 // Keep-alive; lastSeenMs already refreshed on remote clients
+            }
+        }
+    }
+
+    private fun triggerMemeForOtherPlayer(senderPlayer: Int, memeId: String) {
+        val targetPlayer = _connectedPlayers.value.firstOrNull { it != senderPlayer }
+            ?: _cameraFrames.value.keys.firstOrNull { it != senderPlayer }
+            ?: senderPlayer
+        val ts = System.currentTimeMillis()
+        _activeMemes.value = _activeMemes.value + (
+            targetPlayer to MemeEvent(
+                senderPlayer = senderPlayer,
+                targetPlayer = targetPlayer,
+                memeId = memeId,
+                timestampMs = ts
+            )
+        )
+        ioScope.launch {
+            delay(3800)
+            val current = _activeMemes.value[targetPlayer]
+            if (current != null && current.timestampMs == ts) {
+                _activeMemes.value = _activeMemes.value - targetPlayer
             }
         }
     }
@@ -633,6 +700,7 @@ class PadServer(
             manualSkinPlayers.clear()
             pendingCameraBase64.clear()
             _cameraFrames.value = emptyMap()
+            _activeMemes.value = emptyMap()
             _connectedPlayers.value = emptySet()
             _isServerRunning.value = false
             Log.d(TAG, "PadServer detenido")

@@ -167,10 +167,10 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 .sko small{font-size:11px;font-weight:700;color:#9b9bb0}
 .sko.on{border-color:#ffc800;background:rgba(255,200,0,.16)}
 .sko.on small{color:#ffd95a}
-.prbox{width:min(94vw,600px)}
-.prgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.prgrid .sko{align-items:center;text-align:center;padding:10px 6px}
-.prgrid .premo{font-size:24px;line-height:1.1}
+.prbox{width:min(94vw,560px)}
+.prgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.prgrid .sko{align-items:center;text-align:center;padding:8px}
+.prgrid .prgif{width:100%;height:clamp(68px,18vh,96px);object-fit:cover;border-radius:8px;border:1.5px solid #44445a;background:#0b0b12;display:block}
 .prnote{margin:0 0 10px;font:700 12px/1.3 Nunito,Arial,sans-serif;color:#a2a2ba}
 .skx{margin-top:12px;width:100%;font:800 13px/1 Nunito,Arial,sans-serif;color:#d6d6e2;background:rgba(255,255,255,.08);border:1.5px solid #444458;border-radius:99px;padding:10px;cursor:pointer}
 .roombox{width:min(90vw,420px);background:#14141c;border:3px solid #ffc800;border-radius:18px;padding:22px}
@@ -198,7 +198,7 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 
 <div class="cover" id="go"><div><button id="gob">▶ TOCA PARA JUGAR</button><p>Se abrirá en pantalla completa y con cámara lista para partidas.</p></div></div>
 <div class="cover" id="skm" role="dialog" aria-modal="true" aria-label="Elegir skin de mando"><div class="skbox"><h3>ELEGIR MANDO</h3><div class="skgrid"><button class="sko" data-sk="auto">🔄 AUTOMÁTICO<small>Detecta el emulador de la TV</small></button><button class="sko" data-sk="nes">🎮 NES<small>8-bit Clásico (A/B)</small></button><button class="sko" data-sk="snes">🕹️ SUPER NINTENDO<small>A/B/X/Y + L/R</small></button><button class="sko" data-sk="ps1">🎯 PLAYSTATION<small>DualShock + Analógicos</small></button><button class="sko" data-sk="arcade">🕹️ ARCADE<small>Palanca + 8 botones</small></button></div><button class="skx" id="skc">CERRAR</button></div></div>
-<div class="cover" id="prm" role="dialog" aria-modal="true" aria-label="Enviar broma a la cámara"><div class="skbox prbox"><h3>BROMAS EN CÁMARA</h3><p class="prnote" id="prNote">Lanza una broma animada sobre la burbuja de cámara en la tele</p><div class="prgrid"><button class="sko" data-prank="water_bucket"><span class="premo">🪣</span>Cubo de agua<small>¡Splash!</small></button><button class="sko" data-prank="mock_face"><span class="premo">😜</span>Cara burlona<small>¡Jajaja!</small></button><button class="sko" data-prank="tomato"><span class="premo">🍅</span>Tomatazo<small>¡Splat!</small></button><button class="sko" data-prank="pie"><span class="premo">🥧</span>Tartazo<small>¡Zasca!</small></button><button class="sko" data-prank="ko_stars"><span class="premo">💫</span>Estrellitas<small>¡Mareo!</small></button><button class="sko" data-prank="freeze"><span class="premo">🧊</span>Congelar<small>¡Brrr!</small></button><button class="sko" data-prank="heart_kiss"><span class="premo">😘</span>Besos<small>¡Muak!</small></button><button class="sko" data-prank="confetti"><span class="premo">🎉</span>Fiesta<small>¡Troleo!</small></button></div><button class="skx" id="prc">CERRAR</button></div></div>
+<div class="cover" id="prm" role="dialog" aria-modal="true" aria-label="Enviar meme GIF al rival"><div class="skbox prbox"><h3>ENVIAR MEME</h3><p class="prnote" id="prNote">Se envía al otro jugador y se reproduce al lado de su avatar</p><div class="prgrid"><button class="sko" data-prank="monkey"><img class="prgif" src="/assets/memes/monkey.gif" alt="Mono sospechoso"><small>¿Qué miras?</small></button><button class="sko" data-prank="dance"><img class="prgif" src="/assets/memes/dance.gif" alt="Baile feliz"><small>¡A bailar!</small></button><button class="sko" data-prank="spit"><img class="prgif" src="/assets/memes/spit.gif" alt="Escupitajo de risa"><small>¡Qué dices!</small></button></div><button class="skx" id="prc">CERRAR</button></div></div>
 <div class="cover" id="rot"><div><svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#ffc800" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 19h2"/></svg><p style="font:400 14px/1.8 'Press Start 2P',monospace;margin:20px 0 0">GIRA EL MÓVIL</p></div></div>
 
 <script>
@@ -431,9 +431,7 @@ function renderSkin(sys) {
     releaseAll();
     const note = $('#prNote');
     if (note) {
-      note.textContent = camStream
-        ? 'Lanza una broma animada sobre la burbuja de cámara en la tele'
-        : 'Activa tu cámara con el botón 📹 del mando en cualquier momento del juego';
+      note.textContent = 'Toca un meme GIF para reproducirlo al lado del avatar del otro jugador';
     }
     $('#prm').style.display = 'grid';
   };

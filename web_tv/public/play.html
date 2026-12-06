@@ -211,17 +211,28 @@
       justify-content: center;
       gap: 14px;
     }
+    #camColLeft { align-items: flex-start; }
+    #camColRight { align-items: flex-end; }
     .cam-bubble {
       position: relative;
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
+      gap: 10px;
       --ring-c1: #22d3ee;
       --ring-c2: #2563eb;
+    }
+    #camColRight .cam-bubble {
+      flex-direction: row-reverse;
     }
     .cam-bubble.p2 { --ring-c1: #fb7185; --ring-c2: #ef4444; }
     .cam-bubble.p3 { --ring-c1: #4ade80; --ring-c2: #16a34a; }
     .cam-bubble.p4 { --ring-c1: #facc15; --ring-c2: #ea580c; }
+    .cam-avatar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
     .cam-ring {
       position: relative;
       width: clamp(68px, 8.8vw, 94px);
@@ -267,19 +278,25 @@
       border-radius: 50%;
       background: #ef4444;
     }
-    .cam-prank-pop {
-      position: absolute;
-      inset: 0;
+    .cam-meme-pop {
       display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: clamp(28px, 4vw, 40px);
-      background: rgba(11, 16, 27, 0.42);
-      border-radius: 50%;
-      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
+      width: clamp(84px, 10.8vw, 120px);
+      height: clamp(84px, 10.8vw, 120px);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2.5px solid var(--ring-c1);
+      background: #0b0f1a;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
       animation: camPrankPop 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+      flex-shrink: 0;
     }
-    .cam-prank-pop.show { display: flex; }
+    .cam-meme-pop.show { display: block; }
+    .cam-meme-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
     @keyframes camPrankPop {
       0% { transform: scale(0.35); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
@@ -835,14 +852,21 @@
         sendRt({ t: 'hello', cid: p.cid, player: p.player, sys: cfg.padSys, cam: false, wheel: wheelHint });
       }
 
-      var camStreams = new Map(); // cid -> { cid, playerNum, imgDataUrl, lastFrameAt, dirty, prankEmoji, prankTimer }
-      var camDomMap = new Map();  // cid -> { rootEl, imgEl, badgeEl, prankEl, pClass }
+      var camStreams = new Map(); // cid -> { cid, playerNum, imgDataUrl, isTempAvatar, lastFrameAt, dirty, memeUrl, memeTimer }
+      var camDomMap = new Map();  // cid -> { rootEl, imgEl, badgeEl, memeEl, memeImgEl, lastMemeSrc, pClass }
       var camRafPending = false;
       var lastCamLayoutSig = '';
-      var PRANK_EMOJIS = {
-        water_bucket: '🪣', mock_face: '😜', tomato: '🍅', pie: '🥧',
-        ko_stars: '💫', freeze: '🧊', heart_kiss: '😘', confetti: '🎉'
+      var MEME_GIFS = {
+        monkey: '/assets/memes/monkey.gif',
+        dance: '/assets/memes/dance.gif',
+        spit: '/assets/memes/spit.gif'
       };
+      var FALLBACK_AVATARS = [
+        '/assets/i2/a_mario.webp',
+        '/assets/i2/a_luigi.webp',
+        '/assets/i2/a_sonic.webp',
+        '/assets/i2/a_dk.webp'
+      ];
 
       function renderCameraLayer() {
         camRafPending = false;
@@ -855,7 +879,7 @@
         camStreams.forEach(function (entry) {
           var livePad = players.get(entry.cid);
           if (livePad && livePad.player) entry.playerNum = livePad.player;
-          if (entry.imgDataUrl) activeList.push(entry);
+          if (entry.imgDataUrl || entry.memeUrl) activeList.push(entry);
         });
         activeList.sort(function (a, b) { return (a.playerNum || 1) - (b.playerNum || 1); });
 
@@ -882,15 +906,14 @@
           if (!dom) {
             var rootEl = document.createElement('div');
             rootEl.className = 'cam-bubble p' + (entry.playerNum || 1);
+            var avatarCol = document.createElement('div');
+            avatarCol.className = 'cam-avatar-col';
             var ringEl = document.createElement('div');
             ringEl.className = 'cam-ring';
             var imgEl = document.createElement('img');
-            imgEl.alt = 'Cámara P' + (entry.playerNum || 1);
+            imgEl.alt = 'Avatar P' + (entry.playerNum || 1);
             imgEl.decoding = 'async';
-            var prankEl = document.createElement('div');
-            prankEl.className = 'cam-prank-pop';
             ringEl.appendChild(imgEl);
-            ringEl.appendChild(prankEl);
             var pillEl = document.createElement('div');
             pillEl.className = 'cam-live-pill';
             var dotEl = document.createElement('span');
@@ -899,9 +922,17 @@
             badgeEl.textContent = 'P' + (entry.playerNum || 1);
             pillEl.appendChild(dotEl);
             pillEl.appendChild(badgeEl);
-            rootEl.appendChild(ringEl);
-            rootEl.appendChild(pillEl);
-            dom = { rootEl: rootEl, imgEl: imgEl, badgeEl: badgeEl, prankEl: prankEl, pClass: '' };
+            avatarCol.appendChild(ringEl);
+            avatarCol.appendChild(pillEl);
+            var memeEl = document.createElement('div');
+            memeEl.className = 'cam-meme-pop';
+            var memeImgEl = document.createElement('img');
+            memeImgEl.className = 'cam-meme-img';
+            memeImgEl.alt = 'Meme GIF';
+            memeEl.appendChild(memeImgEl);
+            rootEl.appendChild(avatarCol);
+            rootEl.appendChild(memeEl);
+            dom = { rootEl: rootEl, imgEl: imgEl, badgeEl: badgeEl, memeEl: memeEl, memeImgEl: memeImgEl, lastMemeSrc: '', pClass: '' };
             camDomMap.set(entry.cid, dom);
             entry.dirty = true;
           }
@@ -911,7 +942,7 @@
             dom.rootEl.className = pCls;
             dom.pClass = pCls;
             dom.badgeEl.textContent = 'P' + (entry.playerNum || 1);
-            dom.imgEl.alt = 'Cámara P' + (entry.playerNum || 1);
+            dom.imgEl.alt = 'Avatar P' + (entry.playerNum || 1);
           }
 
           if (layoutChanged || !dom.rootEl.parentNode) {
@@ -919,16 +950,21 @@
             else colLeft.appendChild(dom.rootEl);
           }
 
-          if (entry.dirty && entry.imgDataUrl) {
-            dom.imgEl.src = entry.imgDataUrl;
+          var displayAvatarSrc = entry.imgDataUrl || FALLBACK_AVATARS[Math.max(0, (entry.playerNum || 1) - 1) % FALLBACK_AVATARS.length];
+          if ((entry.dirty || !dom.imgEl.getAttribute('src')) && displayAvatarSrc) {
+            dom.imgEl.src = displayAvatarSrc;
             entry.dirty = false;
           }
 
-          if (entry.prankEmoji) {
-            dom.prankEl.textContent = entry.prankEmoji;
-            dom.prankEl.classList.add('show');
+          if (entry.memeUrl) {
+            if (dom.lastMemeSrc !== entry.memeUrl) {
+              dom.memeImgEl.src = entry.memeUrl;
+              dom.lastMemeSrc = entry.memeUrl;
+            }
+            dom.memeEl.classList.add('show');
           } else {
-            dom.prankEl.classList.remove('show');
+            dom.memeEl.classList.remove('show');
+            if (dom.lastMemeSrc) dom.lastMemeSrc = '';
           }
         });
       }
@@ -947,7 +983,7 @@
         if (!cid) return false;
         var entry = camStreams.get(cid);
         if (!entry) return false;
-        if (entry.prankTimer) clearTimeout(entry.prankTimer);
+        if (entry.memeTimer) clearTimeout(entry.memeTimer);
         camStreams.delete(cid);
         scheduleCameraRender();
         return true;
@@ -965,7 +1001,7 @@
           }
         });
         camStreams.forEach(function (entry, cid) {
-          if (now - (entry.lastFrameAt || now) > 4500) {
+          if (!entry.memeUrl && now - (entry.lastFrameAt || now) > 4500) {
             removePadCamera(cid);
           }
         });
@@ -1157,27 +1193,75 @@
           var camPl = pCam ? pCam.player : ensurePadRegistered(m.cid, null, false, source, m.player);
           if (!camPl) return;
           if (pCam) pCam.lastSeen = now;
-          var existingCam = camStreams.get(m.cid) || { cid: m.cid, playerNum: camPl, imgDataUrl: '', lastFrameAt: now, dirty: false, prankEmoji: '', prankTimer: null };
+          var existingCam = camStreams.get(m.cid) || { cid: m.cid, playerNum: camPl, imgDataUrl: '', isTempAvatar: false, lastFrameAt: now, dirty: false, memeUrl: '', memeTimer: null };
           existingCam.playerNum = camPl;
           existingCam.imgDataUrl = 'data:image/jpeg;base64,' + m.img;
+          existingCam.isTempAvatar = false;
           existingCam.lastFrameAt = now;
           existingCam.dirty = true;
           camStreams.set(m.cid, existingCam);
           scheduleCameraRender();
         } else if (m.t === 'cam_prank' && m.prank) {
-          var prankEmoji = PRANK_EMOJIS[m.prank] || '🎉';
-          var targetCam = (m.cid && camStreams.get(m.cid)) || null;
+          var memeBaseUrl = MEME_GIFS[m.prank] || MEME_GIFS.monkey;
+          var memePlayUrl = memeBaseUrl + '?t=' + Date.now();
+          var targetCam = null;
+          camStreams.forEach(function (entry) {
+            if (!targetCam && entry.cid !== m.cid && (entry.imgDataUrl || !entry.isTempAvatar)) {
+              targetCam = entry;
+            }
+          });
           if (!targetCam) {
-            camStreams.forEach(function (entry) { if (!targetCam) targetCam = entry; });
+            players.forEach(function (p) {
+              if (!targetCam && p.cid && p.cid !== m.cid) {
+                var existingTarget = camStreams.get(p.cid);
+                if (!existingTarget) {
+                  existingTarget = {
+                    cid: p.cid,
+                    playerNum: p.player || 2,
+                    imgDataUrl: '',
+                    isTempAvatar: true,
+                    lastFrameAt: Date.now(),
+                    dirty: true,
+                    memeUrl: '',
+                    memeTimer: null
+                  };
+                  camStreams.set(p.cid, existingTarget);
+                }
+                targetCam = existingTarget;
+              }
+            });
+          }
+          if (!targetCam) {
+            camStreams.forEach(function (entry) {
+              if (!targetCam) targetCam = entry;
+            });
+            if (!targetCam && m.cid) {
+              var senderPad = players.get(m.cid);
+              targetCam = {
+                cid: m.cid,
+                playerNum: (senderPad && senderPad.player) || 1,
+                imgDataUrl: '',
+                isTempAvatar: true,
+                lastFrameAt: Date.now(),
+                dirty: true,
+                memeUrl: '',
+                memeTimer: null
+              };
+              camStreams.set(m.cid, targetCam);
+            }
           }
           if (targetCam) {
-            if (targetCam.prankTimer) clearTimeout(targetCam.prankTimer);
-            targetCam.prankEmoji = prankEmoji;
-            targetCam.prankTimer = setTimeout(function () {
-              targetCam.prankEmoji = '';
-              targetCam.prankTimer = null;
+            if (targetCam.memeTimer) clearTimeout(targetCam.memeTimer);
+            targetCam.memeUrl = memePlayUrl;
+            targetCam.dirty = true;
+            targetCam.memeTimer = setTimeout(function () {
+              targetCam.memeUrl = '';
+              targetCam.memeTimer = null;
+              if (targetCam.isTempAvatar && !targetCam.imgDataUrl) {
+                camStreams.delete(targetCam.cid);
+              }
               scheduleCameraRender();
-            }, 2200);
+            }, 3800);
             scheduleCameraRender();
           }
         } else if (m.t === 'menu') {

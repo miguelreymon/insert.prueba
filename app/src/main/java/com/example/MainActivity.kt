@@ -244,6 +244,11 @@ class MainActivity : ComponentActivity() {
                         com.example.multiplayer.OnlineTurnMatchManager.pushLocalCameraFrame(b64)
                     }
                 }
+                server.onLocalMemeReceived = { _, memeId ->
+                    if (com.example.multiplayer.OnlineTurnMatchManager.state.value.isInMatch) {
+                        com.example.multiplayer.OnlineTurnMatchManager.sendMeme(memeId)
+                    }
+                }
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     server.start()
                 }

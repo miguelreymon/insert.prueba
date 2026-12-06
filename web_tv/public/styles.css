@@ -523,19 +523,8 @@ body.theme-dark .home-scrim {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: background 0.25s ease;
-}
-
-.main-shell[data-view="console"] .top-bar,
-.main-shell[data-view="challenges"] .top-bar {
-  background: linear-gradient(180deg, rgba(8, 12, 22, 0.88) 0%, rgba(8, 12, 22, 0.56) 72%, rgba(8, 12, 22, 0) 100%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-body.theme-light .main-shell[data-view="console"] .top-bar,
-body.theme-light .main-shell[data-view="challenges"] .top-bar {
-  background: linear-gradient(180deg, rgba(240, 244, 250, 0.92) 0%, rgba(240, 244, 250, 0.68) 72%, rgba(240, 244, 250, 0) 100%);
+  background: transparent;
+  will-change: transform;
 }
 
 .top-left {
@@ -2082,7 +2071,7 @@ body.theme-light .cp-search-input {
 .cp-rail {
   position: fixed;
   right: calc(26 * var(--u));
-  top: calc(136 * var(--u));
+  top: max(calc(24 * var(--u)), calc(136 * var(--u) - var(--top-scroll, 0px)));
   bottom: calc(24 * var(--u));
   z-index: 25;
   border-radius: calc(40 * var(--u));

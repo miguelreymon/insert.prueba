@@ -2,13 +2,21 @@ package com.example.ui.screens
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Movie
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
 import android.view.PixelCopy
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -175,6 +183,8 @@ fun EmulatorScreen(
     val focusRequester = remember { FocusRequester() }
     val padServer = com.example.MainActivity.padServerInstance
     val cameraFrames by padServer?.cameraFrames?.collectAsStateWithLifecycle(emptyMap())
+        ?: remember { mutableStateOf(emptyMap()) }
+    val localMemes by padServer?.activeMemes?.collectAsStateWithLifecycle(emptyMap())
         ?: remember { mutableStateOf(emptyMap()) }
     val connectedPlayers by padServer?.connectedPlayers?.collectAsStateWithLifecycle(emptySet())
         ?: remember { mutableStateOf(emptySet()) }
@@ -1751,21 +1761,26 @@ fun EmulatorScreen(
                 } else {
                     cameraFrames
                 }
-                val showCameraLayer = if (isOnlineTurnMatch) {
-                    (cameraEnabled || mergedCameraFrames.isNotEmpty())
+                val mergedMemes: Map<Int, Pair<String, Long>> = if (isOnlineTurnMatch) {
+                    onlineMatchState.activeMemes.mapValues { it.value.memeId to it.value.timestampMs }
                 } else {
-                    cameraEnabled && isRomReady && isCoreReady && !isEmulatorLoading
+                    localMemes.mapValues { it.value.memeId to it.value.timestampMs }
+                }
+                val showCameraLayer = if (isOnlineTurnMatch) {
+                    (cameraEnabled || mergedCameraFrames.isNotEmpty() || mergedMemes.isNotEmpty())
+                } else {
+                    (cameraEnabled || mergedMemes.isNotEmpty()) && isRomReady && isCoreReady && !isEmulatorLoading
                 }
 
                 if (showCameraLayer) {
-                    val activeCameraPlayers = mergedCameraFrames.keys.sorted()
+                    val activeCameraPlayers = (mergedCameraFrames.keys + mergedMemes.keys).distinct().sorted()
                     if (activeCameraPlayers.isNotEmpty()) {
                         val rightPlayers = activeCameraPlayers.take(2)
                         val leftPlayers = activeCameraPlayers.drop(2).take(2)
 
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            horizontalAlignment = Alignment.End,
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .padding(end = 16.dp)
@@ -1773,23 +1788,25 @@ fun EmulatorScreen(
                         ) {
                             rightPlayers.forEach { playerNum ->
                                 val frameBmp = mergedCameraFrames[playerNum]
-                                if (frameBmp != null) {
-                                    LivePlayerCameraBubble(
-                                        playerNum = playerNum,
-                                        bitmap = frameBmp,
-                                        bubbleSizeDp = if (activeCameraPlayers.size == 1) 112 else 88,
-                                        labelOverride = if (isOnlineTurnMatch) {
-                                            if (playerNum == 1) "MARIO · C1" else "LUIGI · C2"
-                                        } else null
-                                    )
-                                }
+                                val memePair = mergedMemes[playerNum]
+                                LivePlayerCameraBubble(
+                                    playerNum = playerNum,
+                                    bitmap = frameBmp,
+                                    bubbleSizeDp = if (activeCameraPlayers.size == 1) 112 else 88,
+                                    labelOverride = if (isOnlineTurnMatch) {
+                                        if (playerNum == 1) "MARIO · C1" else "LUIGI · C2"
+                                    } else null,
+                                    activeMemeId = memePair?.first,
+                                    activeMemeTimestamp = memePair?.second ?: 0L,
+                                    memeOnLeft = true
+                                )
                             }
                         }
 
                         if (leftPlayers.isNotEmpty()) {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                                horizontalAlignment = Alignment.Start,
                                 modifier = Modifier
                                     .align(Alignment.CenterStart)
                                     .padding(start = 16.dp)
@@ -1797,16 +1814,18 @@ fun EmulatorScreen(
                             ) {
                                 leftPlayers.forEach { playerNum ->
                                     val frameBmp = mergedCameraFrames[playerNum]
-                                    if (frameBmp != null) {
-                                        LivePlayerCameraBubble(
-                                            playerNum = playerNum,
-                                            bitmap = frameBmp,
-                                            bubbleSizeDp = 88,
-                                            labelOverride = if (isOnlineTurnMatch) {
-                                                if (playerNum == 1) "MARIO · C1" else "LUIGI · C2"
-                                            } else null
-                                        )
-                                    }
+                                    val memePair = mergedMemes[playerNum]
+                                    LivePlayerCameraBubble(
+                                        playerNum = playerNum,
+                                        bitmap = frameBmp,
+                                        bubbleSizeDp = 88,
+                                        labelOverride = if (isOnlineTurnMatch) {
+                                            if (playerNum == 1) "MARIO · C1" else "LUIGI · C2"
+                                        } else null,
+                                        activeMemeId = memePair?.first,
+                                        activeMemeTimestamp = memePair?.second ?: 0L,
+                                        memeOnLeft = false
+                                    )
                                 }
                             }
                         }
@@ -1974,9 +1993,12 @@ private fun PillButton(
 @Composable
 private fun LivePlayerCameraBubble(
     playerNum: Int,
-    bitmap: ImageBitmap,
+    bitmap: ImageBitmap?,
     bubbleSizeDp: Int = 108,
-    labelOverride: String? = null
+    labelOverride: String? = null,
+    activeMemeId: String? = null,
+    activeMemeTimestamp: Long = 0L,
+    memeOnLeft: Boolean = true
 ) {
     val ringColors = when (playerNum) {
         1 -> listOf(Color(0xFF22D3EE), Color(0xFF2563EB))
@@ -1985,54 +2007,184 @@ private fun LivePlayerCameraBubble(
         else -> listOf(Color(0xFFFACC15), Color(0xFFEA580C))
     }
 
-    Box(
-        contentAlignment = Alignment.BottomCenter,
-        modifier = Modifier.padding(bottom = 8.dp)
-    ) {
+    val avatarComposable: @Composable () -> Unit = {
         Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(bubbleSizeDp.dp)
-                .shadow(10.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(ringColors))
-                .padding(3.5.dp)
-        ) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = "Cámara en directo P$playerNum",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(Color(0xFF0B0F1A))
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Color(0xE60B101B))
-                .border(1.5.dp, ringColors.first(), CircleShape)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier.padding(bottom = 8.dp)
         ) {
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(bubbleSizeDp.dp)
+                    .shadow(10.dp, CircleShape)
                     .clip(CircleShape)
-                    .background(Color(0xFFEF4444))
-            )
-            Text(
-                text = labelOverride ?: "P$playerNum",
-                style = TextStyle(
-                    fontFamily = NunitoFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
-                    color = Color.White
+                    .background(Brush.linearGradient(ringColors))
+                    .padding(3.5.dp)
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Cámara en directo P$playerNum",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(Color(0xFF0B0F1A))
+                    )
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(Color(0xFF111827))
+                    ) {
+                        Text(
+                            text = if (labelOverride?.startsWith("LUIGI") == true) "L"
+                            else if (labelOverride?.startsWith("MARIO") == true) "M"
+                            else "P$playerNum",
+                            style = TextStyle(
+                                fontFamily = PressStart2PFontFamily,
+                                fontSize = (bubbleSizeDp / 4).sp,
+                                color = ringColors.first()
+                            )
+                        )
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xE60B101B))
+                    .border(1.5.dp, ringColors.first(), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444))
                 )
+                Text(
+                    text = labelOverride ?: "P$playerNum",
+                    style = TextStyle(
+                        fontFamily = NunitoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        color = Color.White
+                    )
+                )
+            }
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (activeMemeId != null && memeOnLeft) {
+            GifMemeAssetCard(
+                memeFileName = "${activeMemeId}.gif",
+                restartKey = activeMemeTimestamp,
+                borderColor = ringColors.first(),
+                sizeDp = bubbleSizeDp + 10
             )
         }
+        avatarComposable()
+        if (activeMemeId != null && !memeOnLeft) {
+            GifMemeAssetCard(
+                memeFileName = "${activeMemeId}.gif",
+                restartKey = activeMemeTimestamp,
+                borderColor = ringColors.first(),
+                sizeDp = bubbleSizeDp + 10
+            )
+        }
+    }
+}
+
+@Composable
+private fun GifMemeAssetCard(
+    memeFileName: String,
+    restartKey: Long,
+    borderColor: Color,
+    sizeDp: Int
+) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .shadow(12.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0B0F1A))
+            .border(2.5.dp, borderColor, RoundedCornerShape(16.dp))
+            .testTag("rival_meme_gif_card")
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            AndroidView(
+                factory = { ctx ->
+                    ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                    }
+                },
+                update = { view ->
+                    val tagKey = "$memeFileName#$restartKey"
+                    if (view.tag != tagKey) {
+                        view.tag = tagKey
+                        runCatching {
+                            val src = ImageDecoder.createSource(view.context.assets, "memes/$memeFileName")
+                            val drawable = ImageDecoder.decodeDrawable(src)
+                            view.setImageDrawable(drawable)
+                            (drawable as? AnimatedImageDrawable)?.start()
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            AndroidView(
+                factory = { ctx -> LegacyGifView(ctx) },
+                update = { view -> view.setAssetGif("memes/$memeFileName", restartKey) },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private class LegacyGifView(context: Context) : View(context) {
+    private var movie: Movie? = null
+    private var startMs: Long = 0L
+    private var loadedKey: String = ""
+
+    fun setAssetGif(assetPath: String, restartKey: Long) {
+        val nextKey = "$assetPath#$restartKey"
+        if (loadedKey == nextKey) return
+        loadedKey = nextKey
+        movie = runCatching {
+            context.assets.open(assetPath).use { Movie.decodeStream(it) }
+        }.getOrNull()
+        startMs = SystemClock.uptimeMillis()
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val m = movie ?: return
+        val dur = m.duration().let { if (it <= 0) 1000 else it }
+        val relTime = ((SystemClock.uptimeMillis() - startMs) % dur).toInt()
+        m.setTime(relTime)
+        val mw = m.width().coerceAtLeast(1).toFloat()
+        val mh = m.height().coerceAtLeast(1).toFloat()
+        val scale = maxOf(width.toFloat() / mw, height.toFloat() / mh)
+        val dx = (width - mw * scale) / 2f
+        val dy = (height - mh * scale) / 2f
+        canvas.save()
+        canvas.translate(dx, dy)
+        canvas.scale(scale, scale)
+        m.draw(canvas, 0f, 0f)
+        canvas.restore()
+        postInvalidateOnAnimation()
     }
 }

@@ -85,19 +85,40 @@ test('validate play.html, pad.html, web_pad and app.js syntax + WasmBoy 0.7.1 & 
     ['app/src/main/assets/pad/web-pad.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/web-pad.html'), 'utf8')],
     ['app/src/main/assets/pad/pad-nes.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/pad-nes.html'), 'utf8')],
     ['app/src/main/assets/pad/pad-snes.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/pad-snes.html'), 'utf8')],
-    ['app/src/main/assets/pad/pad-ps1.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/pad-ps1.html'), 'utf8')]
+    ['app/src/main/assets/pad/pad-ps1.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/pad-ps1.html'), 'utf8')],
+    ['app/src/main/assets/pad/pad-arcade.html', fs.readFileSync(path.join(__dirname, '../../app/src/main/assets/pad/pad-arcade.html'), 'utf8')]
   ];
   for (const [name, src] of allPadFiles) {
-    assert.equal(src.includes('id="whFocusBtn"'), true, `${name} missing #whFocusBtn`);
-    assert.equal(src.includes('id="whUnfocusBtn"'), true, `${name} missing #whUnfocusBtn`);
-    assert.equal(src.includes('id="whSwapBtn"'), true, `${name} missing #whSwapBtn`);
-    assert.equal(src.includes('#wheelDeck.wh-focus .wh-hdr'), true, `${name} missing .wh-focus CSS`);
-    assert.equal(src.includes("gas: { b: 'SQUARE'"), true, `${name} missing swapped classic gas`);
-    assert.equal(src.includes("gas: { b: 'Y'"), true, `${name} missing swapped kart gas`);
-    assert.equal(src.includes("gas: { b: 'B'"), true, `${name} missing swapped nes gas`);
+    assert.equal(src.includes('/assets/memes/monkey.gif'), true, `${name} missing monkey meme GIF`);
+    assert.equal(src.includes('/assets/memes/dance.gif'), true, `${name} missing dance meme GIF`);
+    assert.equal(src.includes('/assets/memes/spit.gif'), true, `${name} missing spit meme GIF`);
+    assert.equal(src.includes('data-prank="water_bucket"'), false, `${name} still has old emoji pranks`);
+    if (name === 'web_tv/public/pad.html') {
+      assert.equal(src.includes('id="whFocusBtn"'), true, `${name} missing #whFocusBtn`);
+      assert.equal(src.includes('id="whUnfocusBtn"'), true, `${name} missing #whUnfocusBtn`);
+      assert.equal(src.includes('id="whSwapBtn"'), true, `${name} missing #whSwapBtn`);
+      assert.equal(src.includes('#wheelDeck.wh-focus .wh-hdr'), true, `${name} missing .wh-focus CSS`);
+      assert.equal(src.includes("gas: { b: 'SQUARE'"), true, `${name} missing swapped classic gas`);
+      assert.equal(src.includes("gas: { b: 'Y'"), true, `${name} missing swapped kart gas`);
+      assert.equal(src.includes("gas: { b: 'B'"), true, `${name} missing swapped nes gas`);
+    }
     const sc = [...src.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/g)];
     assert.doesNotThrow(() => new vm.Script(sc[sc.length - 1][1], { filename: name }));
   }
+
+  for (const gifFile of ['monkey.gif', 'dance.gif', 'spit.gif']) {
+    assert.equal(fs.existsSync(path.join(__dirname, '../public/assets/memes', gifFile)), true, `web_tv missing ${gifFile}`);
+    assert.equal(fs.existsSync(path.join(__dirname, '../../web_pad/assets/memes', gifFile)), true, `web_pad missing ${gifFile}`);
+    assert.equal(fs.existsSync(path.join(__dirname, '../../app/src/main/assets/memes', gifFile)), true, `android assets missing ${gifFile}`);
+  }
+  assert.equal(playHtml.includes('var MEME_GIFS'), true, 'play.html must configure MEME_GIFS');
+  assert.equal(playHtml.includes('.cam-meme-pop'), true, 'play.html must style .cam-meme-pop beside avatar');
+  assert.equal(playHtml.includes('entry.cid !== m.cid'), true, 'play.html must target rival player for memes');
+  const stylesCss = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  assert.equal(stylesCss.includes('.main-shell[data-view="console"] .top-bar'), false, 'styles.css must not use fixed header backdrop on console');
+  assert.equal(stylesCss.includes('.main-shell[data-view="challenges"] .top-bar'), false, 'styles.css must not use fixed header backdrop on challenges');
+  assert.equal(stylesCss.includes('background: transparent;'), true, 'styles.css .top-bar must stay transparent');
+  assert.equal(appJs.includes('syncHeaderWithScroll'), true, 'app.js must sync header position with scroll');
 
   assert.doesNotThrow(() => new vm.Script(appJs, { filename: 'app.js' }));
 });

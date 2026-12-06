@@ -1472,6 +1472,21 @@
   }
 
   // ==================== VIEWS & CONSOLE HUB ====================
+  function syncHeaderWithScroll(viewName = state.activeView) {
+    const topBar = $('#mainTopBar');
+    const shell = $('#mainShell');
+    if (!topBar) return;
+    let y = 0;
+    if (viewName === 'console') {
+      y = Math.max(0, $('#consoleScroll')?.scrollTop || 0);
+    } else if (viewName === 'challenges') {
+      y = Math.max(0, $('#rps')?.scrollTop || 0);
+    }
+    topBar.style.transform = y > 0 ? `translate3d(0, ${-y}px, 0)` : '';
+    topBar.style.pointerEvents = y > 140 ? 'none' : '';
+    if (shell) shell.style.setProperty('--top-scroll', `${y}px`);
+  }
+
   function showView(viewName) {
     state.activeView = viewName;
     $('#mainShell')?.setAttribute('data-view', viewName);
@@ -1490,6 +1505,7 @@
     if (viewName === 'challenges') {
       renderChallengesScreen();
     }
+    syncHeaderWithScroll(viewName);
     focusInitialElement();
   }
 
@@ -1960,6 +1976,7 @@
 
     const scrollEl = $('#consoleScroll');
     if (scrollEl) scrollEl.scrollTop = 0;
+    syncHeaderWithScroll('console');
 
     const isWeb = !seriesCfg && Boolean(BROWSER_CORES[consoleKey]);
     $('#hubWatermark').textContent = seriesCfg?.watermark || meta?.wm || displayName.toUpperCase();
@@ -2853,7 +2870,15 @@
       if (state.activeView === 'console' && el.closest('#consoleScroll')) {
         state.lastConsoleMainFocus = el;
       }
-      if (!skipScroll) scrollElementIntoViewSnappy(el);
+      if (!skipScroll) {
+        if (el.closest('#mainTopBar') && (state.activeView === 'console' || state.activeView === 'challenges')) {
+          const pageScroll = state.activeView === 'console' ? $('#consoleScroll') : $('#rps');
+          if (pageScroll && pageScroll.scrollTop > 0) {
+            smoothScrollAxis(pageScroll, 'y', 0, 140);
+          }
+        }
+        scrollElementIntoViewSnappy(el);
+      }
     }
   }
 
@@ -3440,6 +3465,10 @@
       const track = $('#consoleCarousel');
       if (track) smoothScrollAxis(track, 'x', Math.min(track.scrollWidth - track.clientWidth, track.scrollLeft + 420), 140);
     });
+
+    // Scroll-coupled page header on Console Hub and Challenges
+    $('#consoleScroll')?.addEventListener('scroll', () => syncHeaderWithScroll('console'), { passive: true });
+    $('#rps')?.addEventListener('scroll', () => syncHeaderWithScroll('challenges'), { passive: true });
 
     // Console Hub Filters & Search
     $$('[data-console-filter]').forEach((chip) => {

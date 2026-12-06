@@ -28,6 +28,12 @@ enum class MatchRole {
     GUEST_LUIGI
 }
 
+data class ActiveMatchMeme(
+    val targetSlot: Int,
+    val memeId: String,
+    val timestampMs: Long
+)
+
 data class OnlineTurnMatchState(
     val role: MatchRole = MatchRole.NONE,
     val matchCode: String = "",
@@ -43,6 +49,7 @@ data class OnlineTurnMatchState(
     val ramDetected: Boolean = false,
     val spectatorFrame: ImageBitmap? = null,
     val remoteCameraFrames: Map<Int, ImageBitmap> = emptyMap(),
+    val activeMemes: Map<Int, ActiveMatchMeme> = emptyMap(),
     val statusBanner: String = ""
 ) {
     val isInMatch: Boolean get() = role != MatchRole.NONE
@@ -241,6 +248,38 @@ object OnlineTurnMatchManager {
         })
     }
 
+    fun sendMeme(rawMemeId: String) {
+        val cur = _state.value
+        if (!cur.isInMatch) return
+        val memeId = com.example.data.PadServer.normalizeMemeId(rawMemeId)
+        val rivalSlot = if (cur.role == MatchRole.HOST_MARIO) 2 else 1
+        showMemeOnSlot(rivalSlot, memeId)
+        if (cur.isConnected) {
+            relay.sendBroadcast(JSONObject().apply {
+                put("t", "match_meme")
+                put("sid", instanceId)
+                put("target", rivalSlot)
+                put("meme", memeId)
+            })
+        }
+    }
+
+    private fun showMemeOnSlot(targetSlot: Int, memeId: String) {
+        val ts = System.currentTimeMillis()
+        val cur = _state.value
+        _state.value = cur.copy(
+            activeMemes = cur.activeMemes + (targetSlot to ActiveMatchMeme(targetSlot, memeId, ts))
+        )
+        scope.launch {
+            delay(3800)
+            val latest = _state.value
+            val active = latest.activeMemes[targetSlot]
+            if (active != null && active.timestampMs == ts) {
+                _state.value = latest.copy(activeMemes = latest.activeMemes - targetSlot)
+            }
+        }
+    }
+
     fun pushActiveTvFrame(jpegBytesBase64: String) {
         val cur = _state.value
         if (!cur.isInMatch || !cur.isConnected || !cur.peerConnected || !cur.isMyTurn) return
@@ -338,6 +377,7 @@ object OnlineTurnMatchManager {
                         peerInGame = false,
                         spectatorFrame = null,
                         remoteCameraFrames = emptyMap(),
+                        activeMemes = emptyMap(),
                         statusBanner = "Se perdió conexión con la otra casa…"
                     )
                 }
@@ -411,6 +451,7 @@ object OnlineTurnMatchManager {
                     peerInGame = false,
                     spectatorFrame = null,
                     remoteCameraFrames = emptyMap(),
+                    activeMemes = emptyMap(),
                     statusBanner = "La otra casa salió de la sala"
                 )
             }
@@ -429,6 +470,12 @@ object OnlineTurnMatchManager {
                         scheduleCamDecode(slot, raw)
                     }
                 }
+            }
+            "match_meme" -> {
+                val memeId = com.example.data.PadServer.normalizeMemeId(json.optString("meme", ""))
+                val defaultMySlot = if (cur.role == MatchRole.HOST_MARIO) 1 else 2
+                val targetSlot = json.optInt("target", defaultMySlot).takeIf { it in 1..2 } ?: defaultMySlot
+                showMemeOnSlot(targetSlot, memeId)
             }
             "match_hud" -> {
                 if (cur.isMyTurn) return

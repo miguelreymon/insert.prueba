@@ -426,9 +426,14 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.equal(mainShell.getAttribute('data-view'), 'console');
   assert.equal(document.querySelector('#navHomeBtn').classList.contains('active'), false);
   assert.equal(mainTopBar.getBoundingClientRect().height > 0, true, 'Header must stay visible on emulator pages');
+  const consoleScroll = document.querySelector('#consoleScroll');
+  consoleScroll.scrollTop = 120;
+  consoleScroll.dispatchEvent({ type: 'scroll' });
+  assert.equal(mainTopBar.style.transform, 'translate3d(0, -120px, 0)', 'Header must scroll away inline on console page');
   document.querySelector('#navHomeBtn').click();
   assert.equal(document.querySelector('#homeView').classList.contains('hidden'), false);
   assert.equal(document.querySelector('#navHomeBtn').classList.contains('active'), true);
+  assert.equal(mainTopBar.style.transform, '', 'Header transform must reset on Home');
 
   const retosBtn = document.querySelector('#retosBtn');
   assert.ok(retosBtn);
@@ -439,6 +444,13 @@ test('Retos reference design assets, HTML structure, CSS styling, and interactiv
   assert.equal(challengesView.classList.contains('on'), true);
   assert.equal(mainShell.getAttribute('data-view'), 'challenges');
   assert.equal(mainTopBar.getBoundingClientRect().height > 0, true, 'Header must stay visible on Retos');
+  const rpsScroll = document.querySelector('#rps');
+  rpsScroll.scrollTop = 95;
+  rpsScroll.dispatchEvent({ type: 'scroll' });
+  assert.equal(mainTopBar.style.transform, 'translate3d(0, -95px, 0)', 'Header must scroll away inline on Retos');
+  rpsScroll.scrollTop = 0;
+  rpsScroll.dispatchEvent({ type: 'scroll' });
+  assert.equal(mainTopBar.style.transform, '', 'Header must reappear cleanly at top of Retos');
 
   const modeCards = document.querySelectorAll('#rpModesGrid .rp-mode');
   assert.equal(modeCards.length, 6);
