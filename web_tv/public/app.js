@@ -3314,11 +3314,9 @@
   function moveInPinStep(cur, dir) {
     const row1 = $$('#pinStep .kp-row:nth-child(1) .kp-btn').filter(isVisible);
     const row2 = $$('#pinStep .kp-row:nth-child(2) .kp-btn').filter(isVisible);
-    const actions = [$('#kpBackBtn'), $('#kpClearBtn')].filter(isVisible);
     const guestBtn = $('#guestEnterBtn');
     const r1Idx = row1.indexOf(cur);
     const r2Idx = row2.indexOf(cur);
-    const aIdx = actions.indexOf(cur);
 
     if (r1Idx !== -1) {
       if (dir === 'ArrowLeft' && r1Idx > 0) return row1[r1Idx - 1];
@@ -3330,18 +3328,11 @@
       if (dir === 'ArrowLeft' && r2Idx > 0) return row2[r2Idx - 1];
       if (dir === 'ArrowRight' && r2Idx < row2.length - 1) return row2[r2Idx + 1];
       if (dir === 'ArrowUp') return row1[Math.min(r2Idx, row1.length - 1)] || null;
-      if (dir === 'ArrowDown') return actions[r2Idx >= 3 ? Math.min(1, actions.length - 1) : 0] || (isVisible(guestBtn) ? guestBtn : null);
-      return null;
-    }
-    if (aIdx !== -1) {
-      if (dir === 'ArrowLeft' && aIdx > 0) return actions[aIdx - 1];
-      if (dir === 'ArrowRight' && aIdx < actions.length - 1) return actions[aIdx + 1];
-      if (dir === 'ArrowUp') return row2[aIdx === 0 ? 1 : 3] || row2[0] || null;
       if (dir === 'ArrowDown' && isVisible(guestBtn)) return guestBtn;
       return null;
     }
     if (cur === guestBtn) {
-      if (dir === 'ArrowUp') return actions[0] || row2[0] || null;
+      if (dir === 'ArrowUp') return row2[2] || row2[0] || null;
       return null;
     }
     return row1[0] || null;
@@ -3866,7 +3857,7 @@
       openInfoModal(
         '/assets/img/agenda.webp',
         'CONTACTO · INSERT COINS',
-        '¿Necesitas ayuda para conectar tu móvil como mando, conseguir tu pase Premium o configurar tu Smart TV?\n\nEscanea el QR desde la pestaña MANDOS o ponte en contacto con el equipo de Insert Coins.'
+        '¿Necesitas ayuda para conectar tu móvil como mando, conseguir tu pase Premium o configurar tu Smart TV?\n\nEscríbenos a hola@insertcoins.es'
       );
     });
     $('#supabaseStatusBadge')?.addEventListener('click', () => {

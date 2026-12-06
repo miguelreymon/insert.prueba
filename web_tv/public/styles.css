@@ -296,82 +296,33 @@ body:not(.gamepad-mode) .kp-btn:hover {
 
 .kp-actions {
   display: flex;
-  gap: calc(12 * var(--u));
-  margin-top: calc(2 * var(--u));
+  justify-content: center;
+  width: 100%;
+  margin-top: calc(4 * var(--u));
 }
 
 .kp-mini-btn {
-  padding: calc(6 * var(--u)) calc(18 * var(--u));
+  padding: calc(10 * var(--u)) calc(22 * var(--u));
   border-radius: 999px;
-  border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, 0.2);
+  border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.08);
-  color: #CBD5E1;
-  font-weight: 700;
+  color: #E2E8F0;
+  font-weight: 600;
   font-size: calc(17 * var(--u));
+}
+
+.kp-guest-inline-btn strong {
+  color: #FFD166;
+  font-weight: 800;
 }
 
 .kp-mini-btn.is-focused,
 .kp-mini-btn:focus-visible,
 body:not(.gamepad-mode) .kp-mini-btn:hover {
-  background: rgba(255, 201, 40, 0.25);
+  background: rgba(255, 201, 40, 0.22);
   border-color: #FFC928;
   color: #FFFFFF;
   box-shadow: 0 0 0 calc(2 * var(--u)) #FFF3B0;
-}
-
-/* Guest Free Demo Entry below PIN keypad */
-.kp-guest-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: calc(7 * var(--u));
-}
-
-.kp-guest-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(12 * var(--u));
-  padding: calc(10 * var(--u)) calc(22 * var(--u)) calc(10 * var(--u)) calc(12 * var(--u));
-  border-radius: 999px;
-  border: calc(2 * var(--u)) solid rgba(255, 255, 255, 0.28);
-  background: rgba(15, 23, 42, 0.78);
-  color: #FFFFFF;
-  font-size: calc(19 * var(--u));
-  font-weight: 600;
-  box-shadow: 0 calc(8 * var(--u)) calc(20 * var(--u)) rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
-}
-
-.kp-guest-btn strong {
-  color: #FFD166;
-  font-weight: 800;
-}
-
-.kp-guest-badge {
-  padding: calc(4 * var(--u)) calc(10 * var(--u));
-  border-radius: 999px;
-  background: linear-gradient(135deg, #22C55E, #16A34A);
-  color: #FFFFFF;
-  font-size: calc(13 * var(--u));
-  font-weight: 800;
-  letter-spacing: calc(0.8 * var(--u));
-}
-
-.kp-guest-btn.is-focused,
-.kp-guest-btn:focus-visible,
-body:not(.gamepad-mode) .kp-guest-btn:hover {
-  border-color: #FFD166;
-  background: rgba(24, 34, 62, 0.96);
-  transform: scale(1.04);
-}
-
-.kp-guest-hint {
-  margin: 0;
-  font-size: calc(15 * var(--u));
-  font-weight: 600;
-  color: rgba(226, 232, 240, 0.85);
-  text-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0, 0, 0, 0.8);
-  text-align: center;
 }
 
 /* Trustpilot badge */
