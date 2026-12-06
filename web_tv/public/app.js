@@ -157,6 +157,7 @@
     brightness: Math.min(1.2, Math.max(0.4, Number(localStorage.getItem('ic_bright') ?? 0.82))),
     activeView: 'home',
     retosTab: 'global',
+    chRankTab: 'global',
     dashboardData: null,
     consolesByKey: new Map(),
     games: [],
@@ -673,37 +674,55 @@
     }, 7000);
   }
 
+  function updateChallengesRankTabs() {
+    const isGlobal = state.chRankTab !== 'amigos';
+    $('#chTabGlobal')?.classList.toggle('active', isGlobal);
+    $('#chTabAmigos')?.classList.toggle('active', !isGlobal);
+    $('#globalChallengesGrid')?.classList.toggle('hidden', !isGlobal);
+    $('#friendsChallengesGrid')?.classList.toggle('hidden', isGlobal);
+    const rankLbl = $('#chRankLabel');
+    const rankNum = $('#chRankNum');
+    if (rankLbl) rankLbl.textContent = isGlobal ? 'Tu puesto' : 'En amigos';
+    if (rankNum) rankNum.textContent = isGlobal ? '#12' : '#2';
+  }
+
   function renderChallengesScreen() {
     const recEl = $('#chRecordText');
     if (recEl) {
       let best = 0;
       try { best = Number(localStorage.getItem('ic_tv_smb3_sabotage_best') || 0); } catch (_e) {}
       recEl.textContent = best > 0
-        ? `🏆 RÉCORD SMB3: ${best.toLocaleString('es-ES')} PTS`
-        : '🏆 RÉCORD SMB3: MODO SABOTAJES ACTIVO';
+        ? `${best.toLocaleString('es-ES')} PTS`
+        : 'SABOTAJES';
     }
+    const smb3Cover = $('#smb3ChallengeCover');
+    if (smb3Cover) {
+      const smb3 = state.games.find((g) => g.id === 'super-mario-bros-3') || findSupabaseGameMatch('Super Mario Bros 3', 'nes');
+      if (smb3 && smb3.coverUrl && smb3Cover.getAttribute('src') !== smb3.coverUrl) {
+        smb3Cover.onerror = () => { smb3Cover.src = '/assets/res/cover_super_mario_world.png'; };
+        smb3Cover.src = smb3.coverUrl;
+      }
+    }
+
     const upGrid = $('#upcomingChallengesGrid');
     if (upGrid) {
       upGrid.innerHTML = FAKE_UPCOMING_CHALLENGES.map((ch) => `
-        <button
-          type="button"
-          class="ch-up-card"
-          data-f
-          data-up-id="${escapeHtml(ch.id)}"
-          style="background:linear-gradient(155deg,${ch.accentStart}55,${ch.accentEnd}CC)">
-          <div class="ch-up-head">
+        <button type="button" class="sg-row" data-f data-up-id="${escapeHtml(ch.id)}">
+          <div class="sg-cov" style="border-color:${escapeHtml(ch.accentStart)}">
             <img src="${escapeHtml(resolveAssetUrl(ch.coverAsset))}" alt="${escapeHtml(ch.title)}">
-            <div>
-              <span class="ch-up-badge">${escapeHtml(ch.consoleBadge)} · ${escapeHtml(ch.modeBadge)}</span>
-              <h4>${escapeHtml(ch.title)}</h4>
+          </div>
+          <div class="sg-meta">
+            <strong>${escapeHtml(ch.title)}</strong>
+            <div class="sg-sub-row">
+              <span class="sg-sys-pill" style="background:${escapeHtml(ch.accentStart)}">${escapeHtml(ch.consoleBadge)}</span>
+              <span class="sg-time">${escapeHtml(ch.objective)}</span>
             </div>
           </div>
-          <p>${escapeHtml(ch.description)}</p>
-          <p><strong>Objetivo:</strong> ${escapeHtml(ch.objective)}</p>
+          <span class="ch-up-lock">Pronto</span>
         </button>
       `).join('');
 
-      upGrid.querySelectorAll('.ch-up-card').forEach((card) => {
+      upGrid.querySelectorAll('.sg-row').forEach((card) => {
         card.onclick = () => {
           const ch = FAKE_UPCOMING_CHALLENGES.find((x) => x.id === card.dataset.upId);
           if (!ch) return;
@@ -717,14 +736,18 @@
     }
 
     const renderList = (items) => items.map((c) => `
-      <div class="ch-item-dark">
-        <img src="/assets/i2/a_${c.imgKey}.webp" alt="${escapeHtml(c.title)}">
-        <div>
-          <span class="ch-up-badge" style="background:${c.color}">${escapeHtml(c.kind)}</span>
-          <strong>${escapeHtml(c.title)}</strong>
-          <small>${escapeHtml(c.meta)}</small>
+      <div class="rt-row">
+        <div class="rt-row-av" style="border-color:${c.color}">
+          <img src="/assets/i2/a_${c.imgKey}.webp" alt="${escapeHtml(c.title)}">
         </div>
-        <div class="ch-item-right">
+        <div class="rt-row-mid">
+          <strong>${escapeHtml(c.title)}</strong>
+          <div class="rt-row-sub">
+            <span class="rt-kind-pill" style="background:${c.color}">${escapeHtml(c.kind)}</span>
+            <span class="rt-meta-txt">${escapeHtml(c.meta)}</span>
+          </div>
+        </div>
+        <div class="rt-row-right">
           <b>${escapeHtml(c.big)}</b>
           <small>${escapeHtml(c.small)}</small>
         </div>
@@ -735,6 +758,7 @@
     const fCol = $('#friendsChallengesGrid');
     if (gCol) gCol.innerHTML = renderList(GLOBAL_CHALLENGES);
     if (fCol) fCol.innerHTML = renderList(FRIENDS_CHALLENGES);
+    updateChallengesRankTabs();
   }
 
   // ==================== CONSOLE CAROUSEL ====================
@@ -2772,6 +2796,16 @@
 
     // Challenges Screen
     $('#challengesBackBtn')?.addEventListener('click', () => showView('home'));
+    $('#chFooterBackBtn')?.addEventListener('click', () => showView('home'));
+    $('#chCfgGearBtn')?.addEventListener('click', openDrawer);
+    $('#chTabGlobal')?.addEventListener('click', () => {
+      state.chRankTab = 'global';
+      updateChallengesRankTabs();
+    });
+    $('#chTabAmigos')?.addEventListener('click', () => {
+      state.chRankTab = 'amigos';
+      updateChallengesRankTabs();
+    });
     $('#playSmb3ChallengeBtn')?.addEventListener('click', () => {
       const smb3 = state.games.find((g) => g.id === 'super-mario-bros-3') || findSupabaseGameMatch('Super Mario Bros 3', 'nes');
       if (smb3 && smb3.webPlayable) {

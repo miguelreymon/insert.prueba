@@ -316,67 +316,144 @@
       </div>
     </section>
 
-    <!-- VISTA RETOS -->
-    <section id="challengesView" class="challenges-view hidden">
-      <div class="ch-scroll">
-        <header class="ch-topbar">
-          <div class="ch-top-left">
-            <button type="button" id="challengesBackBtn" class="ch-back-btn" data-f>← VOLVER</button>
-            <div>
-              <h1 class="ch-title">CENTRO DE RETOS · INSERT COINS</h1>
-              <p class="ch-sub">Desafíos arcade con reglas locas y puntuación oficial</p>
-            </div>
-          </div>
-          <div class="ch-record-pill">
-            <span id="chRecordText">🏆 RÉCORD SMB3: MODO SABOTAJES ACTIVO</span>
-          </div>
-        </header>
+    <!-- VISTA RETOS (Mismo diseño Smart TV que Home) -->
+    <section id="challengesView" class="tv-stage home-view challenges-view hidden">
+      <div class="home-bg-img"></div>
+      <div class="home-bg-bright"></div>
+      <div class="home-scrim"></div>
 
-        <!-- Banner destacado Super Mario Bros. 3 -->
-        <div class="ch-hero-banner">
-          <img class="ch-hero-bg" src="/assets/res/sabotage_hero_bg.jpg" alt="">
-          <div class="ch-hero-scrim"></div>
-          <div class="ch-hero-content">
-            <div class="ch-hero-cover">
-              <img id="smb3ChallengeCover" src="/assets/res/cover_super_mario_world.png" alt="Super Mario Bros. 3">
-              <span class="ch-cover-tag">NES · ACTIVO</span>
-            </div>
-            <div class="ch-hero-meta">
-              <div class="ch-hero-badges">
-                <span class="ch-gold-pill">⚡ RETO DESTACADO · MODO DEMO</span>
-                <span class="ch-game-name">SUPER MARIO BROS. 3</span>
-              </div>
-              <h2>MODO SABOTAJES EN DIRECTO</h2>
-              <p>Cada pocos segundos la tele lanza un sabotaje sorpresa sobre tu partida de Super Mario Bros. 3: pantalla bocabajo, apagón con linterna, lluvia de confeti, blanco y negro CRT, espejo loco o terremoto. ¡Llega a la meta del nivel para sumar rango y puntuación!</p>
-              <div class="ch-chaos-tags">
-                <span style="border-color:#EF4444;color:#FCA5A5">🙃 Invertida 5s</span>
-                <span style="border-color:#F59E0B;color:#FDE68A">🔦 Apagón Linterna</span>
-                <span style="border-color:#EC4899;color:#F9A8D4">🎉 Confeti &amp; Emojis</span>
-                <span style="border-color:#94A3B8;color:#E2E8F0">📺 Blanco/Negro CRT</span>
-                <span style="border-color:#F97316;color:#FDBA74">🌋 Terremoto</span>
-                <span style="border-color:#A855F7;color:#D8B4FE">🪞 Espejo Loco</span>
-              </div>
-              <div class="ch-hero-cta-row">
-                <button type="button" id="playSmb3ChallengeBtn" class="ch-play-btn" data-f>▶ ¡JUGAR MODO SABOTAJES!</button>
-              </div>
-            </div>
-          </div>
+      <!-- Barra superior (.top-bar idéntica a Home) -->
+      <header class="top-bar">
+        <div class="top-left">
+          <img class="top-logo" src="/assets/img/logo.webp" alt="Insert Coins">
+          <span class="ver-badge" title="Versión Web TV">v1.1</span>
         </div>
 
-        <h3 class="ch-sec-heading">⚡ PRÓXIMOS RETOS DE LA TEMPORADA <span class="ch-sec-pill">4 DESAFÍOS EN DESARROLLO</span></h3>
-        <div id="upcomingChallengesGrid" class="ch-upcoming-grid"></div>
+        <nav class="nav-row" aria-label="Navegación de retos">
+          <button type="button" id="challengesBackBtn" class="nav-pill" data-f>
+            <img src="/assets/img/homei.webp" alt="">
+            <span>← HOME</span>
+          </button>
+          <span class="nav-pill active" aria-current="page">
+            <img src="/assets/img/star.webp" alt="">
+            <span>RETOS · MODO DEMO</span>
+          </span>
+        </nav>
 
-        <h3 class="ch-sec-heading">🌍 RETOS GLOBALES Y DE AMIGOS</h3>
-        <div class="ch-dual-grid">
-          <div>
-            <h4 class="ch-sub-heading">Global</h4>
-            <div id="globalChallengesGrid" class="ch-list-col"></div>
+        <div class="top-right">
+          <div class="games-counter-pill ch-record-badge">
+            <span class="gc-icon-box">🏆</span>
+            <span id="chRecordText" class="gc-num">MODO SABOTAJES</span>
+            <span class="gc-lbl">SMB3</span>
+            <span class="gc-dot ok"></span>
           </div>
-          <div>
-            <h4 class="ch-sub-heading">Amigos</h4>
-            <div id="friendsChallengesGrid" class="ch-list-col"></div>
-          </div>
+
+          <button type="button" id="chCfgGearBtn" class="gear-btn" data-f aria-label="Personalizar apariencia">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+            </svg>
+          </button>
         </div>
+      </header>
+
+      <!-- Bento 3 columnas estilo Home -->
+      <div class="ch-bento-grid">
+        <!-- Columna izquierda: Reto destacado Super Mario Bros. 3 Sabotajes -->
+        <article class="card-retos ch-card-featured anim-left">
+          <div class="rt-head ch-feat-head">
+            <div class="rt-ico-box">⚡</div>
+            <span class="rt-head-title">Mario Sabotaje</span>
+            <span class="rt-demo-pill">Modo Demo</span>
+            <span class="rt-active-pill">
+              <span class="rt-active-dot"></span>
+              <span>NES · Activo</span>
+            </span>
+          </div>
+
+          <div class="rt-stage ch-feat-stage">
+            <div class="ch-feat-top">
+              <div class="ch-feat-cover">
+                <img id="smb3ChallengeCover" src="/assets/res/cover_super_mario_world.png" alt="Super Mario Bros. 3">
+                <span class="ch-cover-pill">NES</span>
+              </div>
+              <div class="ch-feat-copy">
+                <span class="ch-eyebrow-pill">Super Mario Bros. 3</span>
+                <h2 class="ch-feat-title">Modo Sabotajes en Directo</h2>
+                <p class="ch-feat-desc">Cada pocos segundos la tele lanza un sabotaje sorpresa sobre tu partida. ¡Llega a la meta del nivel para sumar rango y puntos!</p>
+              </div>
+            </div>
+
+            <div class="ch-sabotage-grid" aria-label="Sabotajes activos">
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#EF4444">🙃</span><span>Invertida 5s</span></div>
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#F59E0B">🔦</span><span>Apagón Linterna</span></div>
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#EC4899">🎉</span><span>Confeti &amp; Emojis</span></div>
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#64748B">📺</span><span>Blanco/Negro CRT</span></div>
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#F97316">🌋</span><span>Terremoto</span></div>
+              <div class="ch-sab-chip"><span class="ch-sab-dot" style="background:#8B5CF6">🪞</span><span>Espejo Loco</span></div>
+            </div>
+          </div>
+
+          <div class="rt-foot">
+            <button type="button" id="playSmb3ChallengeBtn" class="ch-play-cta" data-f>▶ JUGAR MARIO SABOTAJE</button>
+          </div>
+        </article>
+
+        <!-- Columna central: Próximos retos (estilo tarjeta Seguir jugando) -->
+        <article class="card-seguir ch-card-upcoming">
+          <div class="sg-head">
+            <div class="sg-title-pill">
+              <span class="sg-play-ico">⚡</span>
+              <span>Próximos Retos</span>
+            </div>
+            <span class="sg-badge">Temporada</span>
+          </div>
+
+          <div id="upcomingChallengesGrid" class="sg-list ch-up-list"></div>
+
+          <div class="sg-foot">
+            <div class="ch-season-pill">4 desafíos en desarrollo · Próximamente</div>
+          </div>
+        </article>
+
+        <!-- Columna derecha: Clasificación Global / Amigos (estilo tarjeta Retos) -->
+        <article class="card-retos ch-card-ranks anim-right">
+          <div class="rt-head">
+            <div class="rt-ico-box">🏆</div>
+            <span class="rt-head-title">Clasificación</span>
+            <span class="rt-demo-pill">Modo Demo</span>
+            <span class="rt-active-pill">
+              <span class="rt-active-dot"></span>
+              <span>7 activos</span>
+            </span>
+          </div>
+
+          <div class="rt-stage">
+            <div class="rt-tabs-row">
+              <div class="rt-tabs">
+                <button type="button" id="chTabGlobal" class="rt-tab active" data-f>Global</button>
+                <button type="button" id="chTabAmigos" class="rt-tab" data-f>Amigos</button>
+              </div>
+              <div class="rt-rank">
+                <span id="chRankLabel">Tu puesto</span>
+                <span id="chRankNum" class="rt-rank-pill">#12</span>
+              </div>
+            </div>
+
+            <div id="globalChallengesGrid" class="rt-rows"></div>
+            <div id="friendsChallengesGrid" class="rt-rows hidden"></div>
+          </div>
+
+          <div class="rt-foot">
+            <button type="button" id="chFooterBackBtn" class="rt-btn-orange" data-f>← Volver a Home</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Barra de ayuda mando TV (.hint) -->
+      <div class="hint-bar">
+        <div class="hint-chip"><span>◀ ▲ ▼ ▶</span> Mover</div>
+        <div class="hint-chip"><span>A / OK</span> Jugar / Seleccionar</div>
+        <div class="hint-chip"><span>B / Esc</span> Atrás</div>
       </div>
     </section>
   </div>
