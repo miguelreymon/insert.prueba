@@ -15,7 +15,8 @@
     gbc: { core: 'gambatte', padSys: 'nes', label: 'Game Boy / Color' },
     gba: { core: 'mgba', padSys: 'snes', label: 'Game Boy Advance' },
     genesis: { core: 'genesis_plus_gx', padSys: 'snes', label: 'Mega Drive' },
-    ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' }
+    ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' },
+    arcade: { core: 'fbneo', padSys: 'snes', label: 'Arcade' }
   };
 
   const UNIVERSES = [
@@ -1539,7 +1540,9 @@
           : undefined;
         return await probeRomUrl(candidate, headers);
       } catch (directErr) {
-        lastError = directErr?.message || 'Bloqueo CORS';
+        if (!/supera el límite/i.test(lastError)) {
+          lastError = directErr?.message || 'Bloqueo CORS';
+        }
       }
 
       if (!triedProxy) {

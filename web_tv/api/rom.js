@@ -22,7 +22,8 @@ const PREFERRED_EXT_BY_SYS = {
   gb: '.gb',
   gba: '.gba',
   genesis: '.md',
-  ngp: '.ngc'
+  ngp: '.ngc',
+  arcade: '.zip'
 };
 
 function isSafeExternalUrl(rawUrl) {
@@ -218,7 +219,8 @@ module.exports = async function handler(req, res) {
     }
 
     // Extract .zip server-side so Smart TV browsers receive raw ROM bytes directly
-    if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+    // Keep .zip intact for Arcade (FBNeo/MAME require the full multi-chip archive)
+    if (systemKey !== 'arcade' && buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
       const extracted = extractBestRomFromZip(buf, systemKey);
       if (extracted && extracted.buffer && extracted.buffer.length >= 64) {
         buf = extracted.buffer;

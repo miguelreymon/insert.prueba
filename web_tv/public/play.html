@@ -323,19 +323,21 @@
       document.getElementById('qrSvg').innerHTML = '';
     };
 
-    // Detect engine mode: ultra-light TV engine for NES, SNES & GB/GBC by default
+    // Detect engine mode: ultra-light TV engine for NES, SNES, GB/GBC & Arcade by default
     var isNes = (cfg.core === 'fceumm' || cfg.consoleKey === 'nes');
     var isSnes = (cfg.core === 'snes9x' || cfg.consoleKey === 'snes');
     var isGb = (cfg.core === 'gambatte' || cfg.consoleKey === 'gbc' || cfg.consoleKey === 'gb');
+    var isArcade = (cfg.core === 'fbneo' || cfg.consoleKey === 'arcade');
     var activeEngine = 'ejs';
     if (cfg.engine !== 'ejs') {
       if (isNes) activeEngine = 'jsnes';
       else if (isSnes) activeEngine = 'snes9x';
       else if (isGb) activeEngine = 'wasmboy';
+      else if (isArcade) activeEngine = 'fbneo';
     }
 
     var engineBtn = document.getElementById('engineBtn');
-    if (isNes || isSnes || isGb) {
+    if (isNes || isSnes || isGb || isArcade) {
       engineBtn.style.display = 'inline-block';
       if (activeEngine === 'ejs') {
         engineBtn.textContent = '⚡ Modo TV Ligero';
@@ -842,7 +844,7 @@
       throw new Error('Método de compresión ZIP no compatible (' + best.method + ').');
     }
 
-    async function fetchRawRomBytes(romUrl, preferredExts) {
+    async function fetchRawRomBytes(romUrl, preferredExts, keepZip) {
       async function tryFetch(url) {
         var cacheKey = 'rom:' + url;
         try {
@@ -868,7 +870,7 @@
         var ab = await r.arrayBuffer();
         if (ab.byteLength < 64) throw new Error('ROM vacía');
         try {
-          if (typeof caches !== 'undefined' && ab.byteLength <= 2097152) {
+          if (typeof caches !== 'undefined' && ab.byteLength <= 4600000) {
             var c2 = await caches.open('ic-rom-v1');
             await c2.put(cacheKey, new Response(ab.slice(0), { headers: { 'Content-Type': 'application/octet-stream' } }));
           }
@@ -892,7 +894,7 @@
       if (head[0] === 0x37 && head[1] === 0x7A && head[2] === 0xBC && head[3] === 0xAF) {
         throw new Error('La ROM está en .7z. Súbela en .zip o sin comprimir para usarla en navegador.');
       }
-      if (head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) {
+      if (!keepZip && head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) {
         return await extractRomFromZipBuffer(ab, preferredExts);
       }
       return new Uint8Array(ab);
@@ -2437,6 +2439,654 @@
       });
     }
 
+    // ==================== LIGHTWEIGHT ARCADE ENGINE (FBNEO WASM WORKER + DRC 100MS AUDIO) ====================
+    async function startArcadeLite() {
+      setLiteStatus('Cargando Arcade…', 'Iniciando núcleo ligero de recreativa para Smart TV…', false);
+
+      function extractArcadeRomName(romUrl) {
+        var raw = String(romUrl || '');
+        try {
+          var u = new URL(raw, location.origin);
+          var inner = u.searchParams.get('url');
+          if (inner) raw = inner;
+          else raw = u.pathname;
+        } catch (_e) {}
+        var file = raw.split('?')[0].split('#')[0].split('/').pop() || '';
+        return file.replace(/\.zip$/i, '').trim().toLowerCase();
+      }
+
+      var romName = extractArcadeRomName(cfg.romUrl);
+      if (!romName) {
+        throw new Error('No se pudo identificar el nombre de la ROM Arcade.');
+      }
+
+      var NEOGEO_SETS = /^(wjammers|fatfury2|fatfury1|fatfursp|fatfury3|mslug|mslug2|mslug3|mslug4|mslug5|mslugx|kof94|kof95|kof96|kof97|kof98|kof99|kof2000|kof2001|kof2002|kof2003|samsho|samsho2|samsho3|samsho4|samsho5|garou|lastblad|lastbld2|blazstar|pulstar|shocktro|shocktr2|turfmast|sengoku|sengoku2|sengoku3|neobombe|twinspri|aof|aof2|aof3|rbff1|rbff2|rbffspec|breakers|breakrev|kabukikl|wakuwak7|matrim|rotd|svc|spinmast|tophuntr|nam1975|cyberlip|maglord|superspy|burningf|bstars|bstars2|2020bb|neocup98|sidekicks|ssideki|ssideki2|ssideki3|ssideki4|goalx3|puzzledp|pbobblen|pbobbl2n|zupapa|nitd|ctomaday|ganryu|preisle2|strikers|s1945p|viewpoin|androdun|ironclad|sonicwi2|sonicwi3|lresort|zedblade|alpham2|ghostlop|sdodgeb|kizuna|savagere|ninjamas|wh1|wh2|wh2j|whp|aodk|doubledr|gowcaizer|karnovr|fightfev|galaxyfg|ragna|overtop|neodrift|trally|ridhero|popbounc|panicbom|flipshot|bangbead|pnyaa|pochi|mutnat|roboarmy|eightman|crossed|crsword|legendos|3countb|kotm|kotm2|topplayr|ncommand|ncombat)$/;
+      var KONAMI_SETS = /^(simpsons|ssriders|trackfld|tmnt|tmnt2|xmen|aliens|asterix|bucky|crimfght|vendetta|viofight|gradius|gradius2|gradius3|parodius|salamand|lifeforce|twinbee|detatwin|contra|superc|ajax|thunderx|thndrx2|gbusters|mia|spy|devastat|mainevt|punkshot|rollerg|surpratk|rungun|metamorp|moomesa|gijoe|mystwarr|lethalen|le2|viostorm|gaiapols|bishi|sbishi)$/;
+
+      var subCore = 'fbneo-arcade';
+      if (NEOGEO_SETS.test(romName)) {
+        subCore = 'fbneo-neogeo';
+      } else if (KONAMI_SETS.test(romName)) {
+        subCore = 'fbneo-konami';
+      } else {
+        try {
+          var neoList = await fetchCachedAsset([
+            'https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/gamelist-neogeo.txt',
+            'https://unpkg.com/@mantou/fbneo@0.0.4/em-out/gamelist-neogeo.txt'
+          ], 'core:fbneo:0.0.4:list-neogeo', false);
+          if (new RegExp('(?:^|\\s)' + romName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s|$)', 'm').test(neoList)) {
+            subCore = 'fbneo-neogeo';
+          } else {
+            var konList = await fetchCachedAsset([
+              'https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/gamelist-konami.txt',
+              'https://unpkg.com/@mantou/fbneo@0.0.4/em-out/gamelist-konami.txt'
+            ], 'core:fbneo:0.0.4:list-konami', false);
+            if (new RegExp('(?:^|\\s)' + romName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\s|$)', 'm').test(konList)) {
+              subCore = 'fbneo-konami';
+            }
+          }
+        } catch (_e) {}
+      }
+
+      var neogeoBiosUrl = '/api/rom?url=' + encodeURIComponent('https://classicgamezone.com/games/bios/neogeo.zip') + '&system=arcade';
+      var fetchTasks = [
+        fetchRawRomBytes(cfg.romUrl, ['.zip'], true),
+        fetchCachedAsset([
+          'https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/' + subCore + '.js',
+          'https://unpkg.com/@mantou/fbneo@0.0.4/em-out/' + subCore + '.js'
+        ], 'core:fbneo:0.0.4:' + subCore + ':js', false),
+        fetchCachedAsset([
+          'https://cdn.jsdelivr.net/npm/@mantou/fbneo@0.0.4/em-out/' + subCore + '.wasm',
+          'https://unpkg.com/@mantou/fbneo@0.0.4/em-out/' + subCore + '.wasm'
+        ], 'core:fbneo:0.0.4:' + subCore + ':wasm', true)
+      ];
+      if (subCore === 'fbneo-neogeo') {
+        fetchTasks.push(fetchRawRomBytes(neogeoBiosUrl, ['.zip'], true).catch(function () { return null; }));
+      }
+
+      var results = await Promise.all(fetchTasks);
+      var romBytes = results[0];
+      var wasmJsRaw = results[1];
+      var wasmBin = results[2];
+      var biosBytes = results[3] || null;
+
+      var romU8 = (romBytes instanceof Uint8Array) ? romBytes : new Uint8Array(romBytes);
+      if (romU8.length < 64 || romU8[0] !== 0x50 || romU8[1] !== 0x4B) {
+        throw new Error('El archivo descargado no parece un .zip válido de Arcade.');
+      }
+
+      var stage = document.getElementById('game');
+      stage.innerHTML = '';
+      var canvas = document.createElement('canvas');
+      canvas.id = 'liteCanvas';
+      canvas.width = 320;
+      canvas.height = 224;
+      stage.appendChild(canvas);
+      fitLiteCanvas(canvas);
+
+      var ctx = canvas.getContext('2d', { alpha: false });
+      var curW = 320;
+      var curH = 224;
+      var imgData = ctx.createImageData(curW, curH);
+
+      // @mantou/fbneo bit flags: LEFT=1, RIGHT=2, UP=4, DOWN=8, START=16, SELECT(COIN)=32, B1..B6=64..2048
+      var ARCADE_BTN = {
+        LEFT: 1,
+        RIGHT: 2,
+        UP: 4,
+        DOWN: 8,
+        START: 16,
+        SELECT: 32,
+        B: 64, CROSS: 64,
+        A: 128, CIRCLE: 128,
+        Y: 256, SQUARE: 256,
+        X: 512, TRIANGLE: 512,
+        L: 1024, L1: 1024, L2: 1024,
+        R: 2048, R1: 2048, R2: 2048
+      };
+
+      var audioCtx = null;
+      var audioStarted = false;
+      var workletNode = null;
+      var scriptNode = null;
+      var hwRate = 48000;
+      var audioQueueSamples = 0;
+
+      var RING_SIZE = 32768;
+      var ringM = new Float32Array(RING_SIZE);
+      var rWrite = 0;
+      var rRead = 0;
+      var lastSampleM = 0;
+      var returnAudioBuf = function () {};
+      var syncAudioState = function () {};
+
+      function pushAudioSamples(ab, count) {
+        if (soundMuted || !audioCtx || audioCtx.state !== 'running') {
+          returnAudioBuf(ab);
+          return;
+        }
+        if (workletNode && workletNode.port) {
+          workletNode.port.postMessage({ t: 'a', b: ab, n: count }, [ab]);
+          return;
+        }
+        var mArr = new Float32Array(ab, 0, count);
+        var maxFill = Math.floor(hwRate * 0.24);
+        var tgtFill = Math.floor(hwRate * 0.10);
+        for (var i = 0; i < count; i++) {
+          var nx = (rWrite + 1) & (RING_SIZE - 1);
+          if (nx === rRead) rRead = (rRead + 1) & (RING_SIZE - 1);
+          ringM[rWrite] = mArr[i];
+          rWrite = nx;
+        }
+        returnAudioBuf(ab);
+        var avail = (rWrite - rRead) & (RING_SIZE - 1);
+        if (avail > maxFill) {
+          rRead = (rRead + (avail - tgtFill)) & (RING_SIZE - 1);
+          avail = (rWrite - rRead) & (RING_SIZE - 1);
+        }
+        audioQueueSamples = avail;
+      }
+
+      async function setupAudio() {
+        if (audioStarted) return;
+        audioStarted = true;
+        try {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          try {
+            audioCtx = new AudioCtx({ sampleRate: 48000, latencyHint: 'playback' });
+          } catch (_e1) {
+            try {
+              audioCtx = new AudioCtx({ latencyHint: 'playback' });
+            } catch (_e2) {
+              audioCtx = new AudioCtx();
+            }
+          }
+          hwRate = audioCtx.sampleRate || 48000;
+
+          var workletReady = false;
+          if (audioCtx.audioWorklet && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+            try {
+              var arcadeAwCode = [
+                'class ArcadeAudioProc extends AudioWorkletProcessor {',
+                '  constructor(opts){',
+                '    super();',
+                '    this.R = 32768;',
+                '    this.bM = new Float32Array(this.R);',
+                '    this.w = 0; this.r = 0; this.lM = 0;',
+                '    this.muted = false; this.qCount = 0;',
+                '    this.rate = (opts && opts.processorOptions && opts.processorOptions.hwRate) || 48000;',
+                '    this.port.onmessage = (ev) => {',
+                '      const m = ev.data; if (!m) return;',
+                '      if (m.t === "rst" || m.t === "m") {',
+                '        if (m.t === "m") this.muted = !!m.muted;',
+                '        if (this.muted || m.t === "rst") { this.w = 0; this.r = 0; this.lM = 0; }',
+                '        return;',
+                '      }',
+                '      if (m.t === "a") {',
+                '        const sM = new Float32Array(m.b, 0, m.n), n = m.n;',
+                '        const R = this.R, bM = this.bM;',
+                '        let w = this.w, r = this.r;',
+                '        for (let i = 0; i < n; i++) {',
+                '          const nx = (w + 1) & (R - 1);',
+                '          if (nx === r) r = (r + 1) & (R - 1);',
+                '          bM[w] = sM[i]; w = nx;',
+                '        }',
+                '        const maxF = (this.rate * 0.24) | 0, tgtF = (this.rate * 0.10) | 0;',
+                '        const av = (w - r) & (R - 1);',
+                '        if (av > maxF) r = (r + (av - tgtF)) & (R - 1);',
+                '        this.w = w; this.r = r;',
+                '        this.port.postMessage({ t: "ra", b: m.b }, [m.b]);',
+                '      }',
+                '    };',
+                '  }',
+                '  process(_ins, outs){',
+                '    const oL = outs[0][0], len = oL.length;',
+                '    if (this.muted) { oL.fill(0); this.w = 0; this.r = 0; return true; }',
+                '    const R = this.R, bM = this.bM;',
+                '    let r = this.r, w = this.w, lM = this.lM;',
+                '    for (let i = 0; i < len; i++) {',
+                '      if (r !== w) { lM = bM[r]; r = (r + 1) & (R - 1); }',
+                '      else { lM *= 0.99; }',
+                '      oL[i] = lM;',
+                '    }',
+                '    this.r = r; this.lM = lM;',
+                '    if ((++this.qCount & 7) === 0) this.port.postMessage((w - r) & (R - 1));',
+                '    return true;',
+                '  }',
+                '}',
+                'registerProcessor("arcade-audio-proc", ArcadeAudioProc);'
+              ].join('\n');
+              var awBlob = new Blob([arcadeAwCode], { type: 'application/javascript' });
+              var awUrl = URL.createObjectURL(awBlob);
+              await audioCtx.audioWorklet.addModule(awUrl);
+              URL.revokeObjectURL(awUrl);
+              workletNode = new AudioWorkletNode(audioCtx, 'arcade-audio-proc', {
+                numberOfInputs: 0,
+                numberOfOutputs: 1,
+                outputChannelCount: [1],
+                processorOptions: { hwRate: hwRate }
+              });
+              workletNode.port.onmessage = function (ev) {
+                var d = ev.data;
+                if (d && d.t === 'ra' && d.b) {
+                  returnAudioBuf(d.b);
+                } else if (typeof d === 'number') {
+                  audioQueueSamples = d;
+                }
+              };
+              workletNode.connect(audioCtx.destination);
+              workletReady = true;
+            } catch (_awErr) {
+              workletNode = null;
+            }
+          }
+
+          if (!workletReady && typeof audioCtx.createScriptProcessor === 'function') {
+            scriptNode = audioCtx.createScriptProcessor(2048, 0, 1);
+            scriptNode.onaudioprocess = function (e) {
+              var outL = e.outputBuffer.getChannelData(0);
+              var len = outL.length;
+              if (soundMuted || !audioCtx || audioCtx.state !== 'running') {
+                outL.fill(0);
+                rWrite = 0; rRead = 0; lastSampleM = 0;
+                audioQueueSamples = 0;
+                return;
+              }
+              for (var i = 0; i < len; i++) {
+                if (rRead !== rWrite) {
+                  lastSampleM = ringM[rRead];
+                  rRead = (rRead + 1) & (RING_SIZE - 1);
+                } else {
+                  lastSampleM *= 0.99;
+                }
+                outL[i] = lastSampleM;
+              }
+              audioQueueSamples = (rWrite - rRead) & (RING_SIZE - 1);
+            };
+            scriptNode.connect(audioCtx.destination);
+          }
+
+          audioCtx.onstatechange = function () {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'running') {
+              soundHint.classList.remove('show');
+              if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+              syncAudioState();
+            } else if (audioCtx.state === 'suspended') {
+              soundHint.classList.add('show');
+            }
+          };
+
+          if (audioCtx.state === 'suspended') {
+            soundHint.classList.add('show');
+          }
+        } catch (_e) {}
+      }
+
+      function unlockAudio() {
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(function () {
+            soundHint.classList.remove('show');
+            if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+            syncAudioState();
+          }).catch(function () {});
+        } else if (audioCtx.state === 'running') {
+          soundHint.classList.remove('show');
+          if (workletNode && workletNode.port) workletNode.port.postMessage({ t: 'm', muted: soundMuted });
+          syncAudioState();
+        }
+      }
+
+      await setupAudio();
+
+      var latestVideoBuf = null;
+      var latestW = 320;
+      var latestH = 224;
+      var returnVideoBuf = function () {};
+
+      function paintVideoBuf(v, w, h) {
+        if (w && h && (w !== curW || h !== curH)) {
+          curW = w;
+          curH = h;
+          canvas.width = w;
+          canvas.height = h;
+          fitLiteCanvas(canvas);
+          imgData = ctx.createImageData(w, h);
+        }
+        var byteLen = curW * curH * 4;
+        var view = new Uint8ClampedArray(v, 0, byteLen);
+        imgData.data.set(view);
+        ctx.putImageData(imgData, 0, 0);
+        returnVideoBuf(v);
+      }
+
+      var wasmJs = wasmJsRaw
+        .replace(/var ENVIRONMENT_IS_NODE\s*=\s*[^;]+;/g, 'var ENVIRONMENT_IS_NODE=false;')
+        .replace(/await import\("module"\)/g, '({})')
+        .replace(/import\.meta\.url/g, 'self.location.href')
+        .replace(/export default fbneo;?\s*$/, '');
+      wasmJsRaw = null;
+
+      var arcadeWorkerCode = [
+        'var noop = function(){};',
+        'var dummyEl = { style: {}, addEventListener: noop, removeEventListener: noop, getContext: function(){ return null; }, getBoundingClientRect: function(){ return {left:0,top:0,width:320,height:224}; } };',
+        'if (typeof window === "undefined") { var window = self; }',
+        'if (typeof self.innerWidth === "undefined") self.innerWidth = 1280;',
+        'if (typeof self.innerHeight === "undefined") self.innerHeight = 720;',
+        'if (!self.addEventListener) self.addEventListener = noop;',
+        'if (!self.removeEventListener) self.removeEventListener = noop;',
+        'if (typeof screen === "undefined") { var screen = { width: 1280, height: 720 }; }',
+        'if (typeof document === "undefined") {',
+        '  var document = { title: "", URL: self.location.href, addEventListener: noop, removeEventListener: noop, getElementById: function(){ return null; }, querySelector: function(){ return null; }, createElement: function(){ return dummyEl; }, body: dummyEl, documentElement: dummyEl };',
+        '}',
+        'var mod = null, ready = false;',
+        'var vPool = [], aPool = [], V_CAP = 2097152;',
+        'var masks = [0, 0, 0, 0];',
+        'var vidW = 320, vidH = 224, vidBits = 32, coreFps = 60, coreSr = 44100;',
+        'var skipVid = false, sentVid = false, audioActive = false;',
+        'var hwRate = 48000, drc = 1.0, resPos = 0, prevMono = 0;',
+        'var LUT565 = new Uint32Array(65536);',
+        'for (var c = 0; c < 65536; c++) {',
+        '  var r5 = ((c >> 11) & 31) * 255 / 31 | 0;',
+        '  var g6 = ((c >> 5) & 63) * 255 / 63 | 0;',
+        '  var b5 = (c & 31) * 255 / 31 | 0;',
+        '  LUT565[c] = 0xFF000000 | (b5 << 16) | (g6 << 8) | r5;',
+        '}',
+        'function stepOne(skipVideo){',
+        '  skipVid = skipVideo;',
+        '  sentVid = false;',
+        '  mod._collectGameInputs();',
+        '  mod._doLoop();',
+        '}',
+        'self.onmessage = function (ev) {',
+        '  var m = ev.data; if (!m) return;',
+        '  if (m.t === "rv") { if (vPool.length < 2) vPool.push(m.b); return; }',
+        '  if (m.t === "ra") { if (aPool.length < 6) aPool.push(m.b); return; }',
+        '  if (m.t === "btn") {',
+        '    var pi = m.p | 0;',
+        '    if (pi < 0 || pi > 3) return;',
+        '    if (m.d) masks[pi] |= m.c; else masks[pi] &= ~m.c;',
+        '    if (ready && mod && mod._setEmInput) mod._setEmInput(pi, masks[pi], 0, 0, 0, 0);',
+        '    return;',
+        '  }',
+        '  if (m.t === "aud") {',
+        '    var wasActive = audioActive; audioActive = !!m.active;',
+        '    if (!wasActive && audioActive && ready) {',
+        '      resPos = 0; prevMono = 0;',
+        '      for (var k = 0; k < 4; k++) stepOne(true);',
+        '    }',
+        '    return;',
+        '  }',
+        '  if (m.t === "step") {',
+        '    if (!ready) { postMessage({ t: "v_ack" }); return; }',
+        '    if (m.drc) drc = m.drc;',
+        '    if (m.extra > 0) stepOne(true);',
+        '    stepOne(false);',
+        '    if (!sentVid) postMessage({ t: "v_ack" });',
+        '    return;',
+        '  }',
+        '  if (m.t === "init") {',
+        '    hwRate = m.hwRate || 48000;',
+        '    audioActive = !!m.active;',
+        '    for (var vi = 0; vi < 2; vi++) vPool.push(new ArrayBuffer(V_CAP));',
+        '    for (var ai = 0; ai < 6; ai++) aPool.push(new ArrayBuffer(16384));',
+        '    try { (0, eval)(m.wasmJs); m.wasmJs = null; } catch (ex) {',
+        '      postMessage({ t: "err", msg: "Eval FBNeo glue failed" }); return;',
+        '    }',
+        '    var readyResolved = false;',
+        '    var resolveLoad = null;',
+        '    var readyPromise = new Promise(function (res) { resolveLoad = res; });',
+        '    var romName = m.romName;',
+        '    var logErrs = [];',
+        '    fbneo({',
+        '      wasmBinary: new Uint8Array(m.wasmBin),',
+        '      print: noop,',
+        '      printErr: function (s) { if (s && logErrs.length < 8 && /not found|error/i.test(s)) logErrs.push(String(s)); },',
+        '      start: function () {',
+        '        var rc = mod.cwrap("startMain", "number", ["string"])(romName);',
+        '        if (rc !== 0 && !readyResolved) {',
+        '          postMessage({ t: "err", msg: "FBNeo no pudo iniciar " + romName + (logErrs.length ? " (" + logErrs[0] + ")" : "") });',
+        '        }',
+        '      },',
+        '      setRomProps: function (w, h, _rot, _flip, bpp, fps) {',
+        '        vidW = w || 320; vidH = h || 224; vidBits = bpp || 32;',
+        '        if (fps > 30 && fps < 80) coreFps = fps;',
+        '        readyResolved = true;',
+        '        if (resolveLoad) resolveLoad();',
+        '      },',
+        '      setVisibleSize: noop,',
+        '      setAspectRatio: noop,',
+        '      addFile: noop,',
+        '      addInput: noop,',
+        '      addArchive: noop,',
+        '      audioCallback: function (soundPtr, length) {',
+        '        if (!audioActive || !soundPtr || length <= 1) return;',
+        '        var frames = length >> 1;',
+        '        var ab = aPool.pop() || new ArrayBuffer(16384);',
+        '        var out = new Float32Array(ab);',
+        '        var i16 = mod.HEAP16, base = soundPtr >> 1;',
+        '        var step = (coreSr / hwRate) * drc;',
+        '        var n = 0, p = resPos;',
+        '        while (p < frames && n < 4096) {',
+        '          var idx = p | 0, frac = p - idx;',
+        '          var s0 = idx === 0 ? prevMono : ((i16[base + ((idx - 1) << 1)] + i16[base + ((idx - 1) << 1) + 1]) * 0.0000152587890625);',
+        '          var s1 = (i16[base + (idx << 1)] + i16[base + (idx << 1) + 1]) * 0.0000152587890625;',
+        '          out[n++] = s0 + (s1 - s0) * frac;',
+        '          p += step;',
+        '        }',
+        '        resPos = p - frames; if (resPos < 0) resPos = 0;',
+        '        prevMono = (i16[base + ((frames - 1) << 1)] + i16[base + ((frames - 1) << 1) + 1]) * 0.0000152587890625;',
+        '        if (n > 0) postMessage({ t: "a", b: ab, n: n }, [ab]);',
+        '        else if (aPool.length < 6) aPool.push(ab);',
+        '      },',
+        '      drawScreen: function (vidPtr) {',
+        '        if (skipVid || !vidPtr) return;',
+        '        sentVid = true;',
+        '        var pxCount = vidW * vidH;',
+        '        var need = pxCount * 4;',
+        '        var ab = vPool.pop();',
+        '        if (!ab || ab.byteLength < need) ab = new ArrayBuffer(need > V_CAP ? need : V_CAP);',
+        '        var out = new Uint32Array(ab);',
+        '        if (vidBits === 16) {',
+        '          var u16 = mod.HEAPU16, base16 = vidPtr >>> 1;',
+        '          for (var i = 0; i < pxCount; i++) out[i] = LUT565[u16[base16 + i]];',
+        '        } else {',
+        '          var u32 = mod.HEAPU32, base32 = vidPtr >>> 2;',
+        '          for (var j = 0; j < pxCount; j++) {',
+        '            var px = u32[base32 + j];',
+        '            out[j] = 0xFF000000 | ((px & 0xFF) << 16) | (px & 0xFF00) | ((px >>> 16) & 0xFF);',
+        '          }',
+        '        }',
+        '        postMessage({ t: "v", b: ab, w: vidW, h: vidH }, [ab]);',
+        '      }',
+        '    }).then(function (inst) {',
+        '      mod = inst; m.wasmBin = null;',
+        '      try { mod.FS.mkdir("roms"); } catch (_e) {}',
+        '      if (m.bios) { mod.FS.writeFile("roms/neogeo.zip", new Uint8Array(m.bios)); m.bios = null; }',
+        '      mod.FS.writeFile("roms/" + romName + ".zip", new Uint8Array(m.rom));',
+        '      m.rom = null;',
+        '      mod.start();',
+        '      return readyPromise;',
+        '    }).then(function () {',
+        '      ready = true;',
+        '      if (audioActive) { for (var pf = 0; pf < 4; pf++) stepOne(true); }',
+        '      stepOne(false);',
+        '      postMessage({ t: "ready", fps: coreFps });',
+        '    }).catch(function (err) {',
+        '      postMessage({ t: "err", msg: (err && err.message) || "Arcade WASM init failed" });',
+        '    });',
+        '  }',
+        '};'
+      ].join('\n');
+
+      var blob = new Blob([arcadeWorkerCode], { type: 'application/javascript' });
+      var url = URL.createObjectURL(blob);
+      var w = new Worker(url);
+      var settled = false;
+      var inFlight = 0;
+      var lastRaf = 0;
+      var frameAcc = 0;
+      var coreFps = 60;
+      var failTimer = null;
+
+      await new Promise(function (resolve, reject) {
+        failTimer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          try { w.terminate(); } catch (_e) {}
+          URL.revokeObjectURL(url);
+          reject(new Error('Arcade Worker timeout'));
+        }, 20000);
+
+        w.onerror = function (err) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(failTimer);
+          try { w.terminate(); } catch (_e) {}
+          URL.revokeObjectURL(url);
+          reject(err || new Error('Arcade Worker error'));
+        };
+
+        function onRaf(now) {
+          if (latestVideoBuf) {
+            var vb = latestVideoBuf;
+            latestVideoBuf = null;
+            paintVideoBuf(vb, latestW, latestH);
+          }
+          var dt = lastRaf ? Math.min(40, Math.max(0, now - lastRaf)) : 16.6667;
+          lastRaf = now;
+
+          var drc = 1.0;
+          if (!soundMuted && audioCtx && audioCtx.state === 'running') {
+            var targetSamples = hwRate * 0.10;
+            var err = (audioQueueSamples - targetSamples) / (hwRate * 0.35);
+            if (err > 0.012) err = 0.012;
+            else if (err < -0.012) err = -0.012;
+            drc = 1 + err;
+          }
+
+          frameAcc += dt * (coreFps / 1000);
+          if (frameAcc > 2.5) frameAcc = 2.5;
+
+          if (frameAcc >= 0.85 && inFlight < 2) {
+            var extra = 0;
+            if (frameAcc >= 1.85) {
+              extra = 1;
+              frameAcc -= 2;
+            } else {
+              frameAcc -= 1;
+            }
+            inFlight++;
+            w.postMessage({ t: 'step', extra: extra, drc: drc });
+          }
+          requestAnimationFrame(onRaf);
+        }
+
+        w.onmessage = function (ev) {
+          var m = ev.data;
+          if (!m) return;
+          if (m.t === 'err') {
+            if (!settled) {
+              settled = true;
+              clearTimeout(failTimer);
+              try { w.terminate(); } catch (_e) {}
+              URL.revokeObjectURL(url);
+              reject(new Error(m.msg || 'Arcade WASM error'));
+            }
+            return;
+          }
+          if (m.t === 'ready') {
+            if (!settled) {
+              settled = true;
+              clearTimeout(failTimer);
+              URL.revokeObjectURL(url);
+              if (m.fps) coreFps = m.fps;
+              returnVideoBuf = function (buf) { w.postMessage({ t: 'rv', b: buf }, [buf]); };
+              returnAudioBuf = function (buf) { w.postMessage({ t: 'ra', b: buf }, [buf]); };
+              syncAudioState = function () {
+                var active = !soundMuted && !!audioCtx && audioCtx.state === 'running';
+                w.postMessage({ t: 'aud', active: active });
+              };
+              inputSink = {
+                unlockAudio: unlockAudio,
+                onButton: function (playerNum, btn, down) {
+                  var code = ARCADE_BTN[btn];
+                  if (code === undefined) return;
+                  var pi = Math.min(3, Math.max(0, (playerNum || 1) - 1));
+                  w.postMessage({ t: 'btn', p: pi, c: code, d: !!down });
+                }
+              };
+              var ARCADE_KEY_MAP = {
+                ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+                z: 'B', Z: 'B', x: 'A', X: 'A',
+                a: 'Y', A: 'Y', s: 'X', S: 'X',
+                q: 'L', Q: 'L', e: 'R', E: 'R',
+                c: 'SELECT', C: 'SELECT', '5': 'SELECT', Shift: 'SELECT',
+                '1': 'START', Enter: 'START'
+              };
+              window.addEventListener('keydown', function (e) {
+                var b = ARCADE_KEY_MAP[e.key];
+                if (b) { e.preventDefault(); unlockAudio(); inputSink.onButton(1, b, true); }
+              });
+              window.addEventListener('keyup', function (e) {
+                var b = ARCADE_KEY_MAP[e.key];
+                if (b) { e.preventDefault(); inputSink.onButton(1, b, false); }
+              });
+              window.addEventListener('pagehide', function () {
+                try { w.terminate(); } catch (_e) {}
+                try { if (audioCtx && audioCtx.state !== 'closed') audioCtx.close(); } catch (_e) {}
+              });
+              hideLiteStatus();
+              requestAnimationFrame(onRaf);
+              resolve();
+            }
+            return;
+          }
+          if (m.t === 'v') {
+            if (inFlight > 0) inFlight--;
+            if (latestVideoBuf) w.postMessage({ t: 'rv', b: latestVideoBuf }, [latestVideoBuf]);
+            latestVideoBuf = m.b;
+            latestW = m.w || 320;
+            latestH = m.h || 224;
+            return;
+          }
+          if (m.t === 'v_ack') {
+            if (inFlight > 0) inFlight--;
+            return;
+          }
+          if (m.t === 'a') {
+            pushAudioSamples(m.b, m.n);
+          }
+        };
+
+        var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
+        var romTransfer = romU8.buffer.slice(romU8.byteOffset, romU8.byteOffset + romU8.byteLength);
+        romBytes = null;
+        romU8 = null;
+        var transferList = [wasmBin, romTransfer];
+        var biosTransfer = null;
+        if (biosBytes) {
+          var biosU8 = (biosBytes instanceof Uint8Array) ? biosBytes : new Uint8Array(biosBytes);
+          biosTransfer = biosU8.buffer.slice(biosU8.byteOffset, biosU8.byteOffset + biosU8.byteLength);
+          biosBytes = null;
+          transferList.push(biosTransfer);
+        }
+        w.postMessage({
+          t: 'init',
+          wasmJs: wasmJs,
+          wasmBin: wasmBin,
+          rom: romTransfer,
+          bios: biosTransfer,
+          romName: romName,
+          hwRate: hwRate,
+          active: isAudioOn
+        }, transferList);
+        wasmJs = null;
+      });
+    }
+
     // ==================== EMULATORJS (GBA / MD / NGP / FALLBACK) ====================
     function startEmulatorJs() {
       hideLiteStatus();
@@ -2480,6 +3130,15 @@
     } else if (activeEngine === 'wasmboy') {
       startWasmBoy().catch(function (err) {
         console.warn('WasmBoy fallback:', err);
+        setLiteStatus(
+          'No se pudo iniciar en Modo Ligero',
+          (err && err.message ? err.message + '. ' : '') + 'Puedes probar a abrirlo con RetroArch o volver al catálogo.',
+          true
+        );
+      });
+    } else if (activeEngine === 'fbneo') {
+      startArcadeLite().catch(function (err) {
+        console.warn('FBNeo fallback:', err);
         setLiteStatus(
           'No se pudo iniciar en Modo Ligero',
           (err && err.message ? err.message + '. ' : '') + 'Puedes probar a abrirlo con RetroArch o volver al catálogo.',

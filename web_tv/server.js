@@ -44,7 +44,8 @@ const BROWSER_CORES = {
   gbc: { core: 'gambatte', padSys: 'nes', label: 'Game Boy / Color' },
   gba: { core: 'mgba', padSys: 'snes', label: 'Game Boy Advance' },
   genesis: { core: 'genesis_plus_gx', padSys: 'snes', label: 'Mega Drive' },
-  ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' }
+  ngp: { core: 'mednafen_ngp', padSys: 'nes', label: 'NeoGeo Pocket' },
+  arcade: { core: 'fbneo', padSys: 'snes', label: 'Arcade' }
 };
 
 const ROM_EXTENSIONS = new Set([
@@ -346,6 +347,7 @@ function getPreferredExtForConsole(consoleKey) {
     case 'gba': return '.gba';
     case 'genesis': return '.md';
     case 'ngp': return '.ngc';
+    case 'arcade': return '.zip';
     default: return '.rom';
   }
 }
@@ -409,7 +411,7 @@ async function resolveAndCacheRom(candidates, consoleKey) {
     finalExt = getPreferredExtForConsole(consoleKey);
   }
 
-  if (isZip) {
+  if (isZip && consoleKey !== 'arcade') {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ic-zip-'));
     try {
       const zip = new AdmZip(downloadedBuf);
