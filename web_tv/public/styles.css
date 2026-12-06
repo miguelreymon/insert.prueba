@@ -1192,7 +1192,8 @@ body.theme-dark .me-col {
 }
 
 .rt-btn-orange {
-  flex: 1.05;
+  flex: 1;
+  width: 100%;
   height: calc(62 * var(--u));
   border-radius: 999px;
   border: 0;

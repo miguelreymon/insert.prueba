@@ -1707,41 +1707,16 @@
 
   function updatePadsModalUI() {
     const roomEl = $('#roomCodeLabel');
-    const urlInp = $('#padUrlInput');
     const qrWrap = $('#qrSvgWrap');
     if (roomEl) roomEl.textContent = state.roomCode || '------';
     const url = getPadUrl();
-    if (urlInp) urlInp.value = url;
     if (qrWrap && window.InsertCoinsQR) {
       qrWrap.innerHTML = window.InsertCoinsQR.renderSvg(url, { margin: 2 });
-    }
-
-    const rtDot = $('#rtDot');
-    const rtLabel = $('#rtStatusLabel');
-    if (rtDot && rtLabel) {
-      if (rtConnected) {
-        rtDot.className = 'rt-dot ok';
-        rtLabel.textContent = `Conectado en tiempo real (Sala ${state.roomCode})`;
-      } else {
-        rtDot.className = 'rt-dot';
-        rtLabel.textContent = 'Conectando mandos en tiempo real…';
-      }
     }
 
     const activePlayers = [...state.players.values()];
     const navDot = $('#padsGreenDot');
     if (navDot) navDot.classList.toggle('hidden', activePlayers.length === 0);
-
-    const onlineBtn = $('#online2PBtn');
-    if (onlineBtn) {
-      onlineBtn.classList.toggle('live', activePlayers.length > 0);
-      const labelSpan = onlineBtn.querySelector('span:last-child');
-      if (labelSpan) {
-        labelSpan.textContent = activePlayers.length > 0
-          ? `${activePlayers.length} MANDO${activePlayers.length > 1 ? 'S' : ''}`
-          : 'MANDOS QR';
-      }
-    }
 
     const playersList = $('#playersList');
     if (playersList) {
@@ -2300,7 +2275,7 @@
     const heroAcc = $('#heroAccountBtn');
     const retosTabs = [$('#retosTabGlobal'), $('#retosTabAmigos')].filter(isVisible);
     const retosRows = $$('#retosList .rt-row').filter(isVisible);
-    const retosFoots = [$('#retosBtn'), $('#online2PBtn')].filter(isVisible);
+    const retosFoots = [$('#retosBtn')].filter(isVisible);
     const tiles = $$('#consoleCarousel .console-tile').filter(isVisible);
 
     const rect = cur.getBoundingClientRect();
@@ -2717,10 +2692,6 @@
       updatePadsModalUI();
       openModal('padsModal');
     });
-    $('#online2PBtn')?.addEventListener('click', () => {
-      updatePadsModalUI();
-      openModal('padsModal');
-    });
     $('#navPremiumBtn')?.addEventListener('click', () => {
       openInfoModal(
         '/assets/img/premium.svg',
@@ -2838,18 +2809,6 @@
 
     // Pads Modal
     $('#regenRoomBtn')?.addEventListener('click', () => connectRealtimeRoom(generateRoomCode()));
-    $('#copyPadUrlBtn')?.addEventListener('click', async () => {
-      const inp = $('#padUrlInput');
-      if (!inp) return;
-      try {
-        await navigator.clipboard.writeText(inp.value);
-        $('#copyPadUrlBtn').textContent = '✓ Copiado';
-        setTimeout(() => { $('#copyPadUrlBtn').textContent = 'Copiar'; }, 1600);
-      } catch (_e) {
-        inp.select();
-        document.execCommand('copy');
-      }
-    });
 
     // Launch Overlay actions
     $('#lcCancelBtn')?.addEventListener('click', closeLaunchOverlay);
