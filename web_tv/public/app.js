@@ -36,6 +36,101 @@
   // Fix exact DK ring tint to match DashboardModels.kt
   UNIVERSES[4].ring = '#FF9A4A';
 
+  const SERIES_CATALOG = {
+    'series:mario': {
+      key: 'series:mario',
+      name: 'Mario Bros',
+      shortName: 'MARIO BROS',
+      watermark: 'MARIO',
+      makerChip: 'SAGA MULTIPLATAFORMA · NINTENDO',
+      tagline: 'Todos los juegos de Mario, Luigi, Yoshi y Wario reunidos de todas las consolas.',
+      charAsset: '/assets/img/series_mario.webp',
+      colors: {
+        s: ['#E52521', '#FF7A1A'],
+        bb: '#D92121',
+        g1: 'rgba(229, 37, 33, 0.30)',
+        g2: 'rgba(31, 139, 255, 0.24)',
+        bg: 'rgb(36, 12, 18)'
+      },
+      matcher: (g) => /\bmario\b|luigi|yoshi|wario/i.test(g.title || '')
+    },
+    'series:pokemon': {
+      key: 'series:pokemon',
+      name: 'Pokémon',
+      shortName: 'POKÉMON',
+      watermark: 'POKÉMON',
+      makerChip: 'SAGA MULTIPLATAFORMA · GAME FREAK',
+      tagline: 'Todas las ediciones y aventuras de Pokémon de todos los emuladores.',
+      charAsset: '/assets/img/series_poke.webp',
+      colors: {
+        s: ['#F59E0B', '#EF4444'],
+        bb: '#D97706',
+        g1: 'rgba(250, 204, 21, 0.30)',
+        g2: 'rgba(239, 68, 68, 0.24)',
+        bg: 'rgb(34, 24, 10)'
+      },
+      matcher: (g) => /pok[eé]mon/i.test(g.title || '')
+    },
+    'series:sonic': {
+      key: 'series:sonic',
+      name: 'Sonic',
+      shortName: 'SONIC',
+      watermark: 'SONIC',
+      makerChip: 'SAGA MULTIPLATAFORMA · SEGA',
+      tagline: 'Todos los juegos de Sonic reunidos de consolas Sega y Nintendo.',
+      charAsset: '/assets/img/series_sonic.webp',
+      colors: {
+        s: ['#1F8BFF', '#2563EB'],
+        bb: '#1D4ED8',
+        g1: 'rgba(31, 139, 255, 0.32)',
+        g2: 'rgba(56, 189, 248, 0.24)',
+        bg: 'rgb(10, 24, 48)'
+      },
+      matcher: (g) => /\bsonic\b/i.test(g.title || '')
+    },
+    'series:metalslug': {
+      key: 'series:metalslug',
+      name: 'Metal Slug',
+      shortName: 'METAL SLUG',
+      watermark: 'METAL SLUG',
+      makerChip: 'SAGA MULTIPLATAFORMA · SNK',
+      tagline: 'Toda la acción arcade de Metal Slug en Neo Geo, Arcade y portátiles.',
+      charAsset: '/assets/img/series_metalslug.webp',
+      colors: {
+        s: ['#475569', '#F59E0B'],
+        bb: '#334155',
+        g1: 'rgba(245, 158, 11, 0.28)',
+        g2: 'rgba(100, 116, 139, 0.28)',
+        bg: 'rgb(18, 24, 34)'
+      },
+      matcher: (g) => /metal\s*slug/i.test(g.title || '')
+    }
+  };
+
+  function getSeriesConfig(consoleKey) {
+    return SERIES_CATALOG[consoleKey] || null;
+  }
+
+  function formatSystemShort(system = '') {
+    const s = String(system || '').trim();
+    const up = s.toUpperCase();
+    if (up.includes('SUPER NINTENDO') || up === 'SNES') return 'SNES';
+    if (up.includes('NINTENDO NES') || up === 'NES') return 'NES';
+    if (up.includes('GAME BOY ADVANCE') || up === 'GBA') return 'GBA';
+    if (up.includes('GAME BOY')) return 'GB';
+    if (up.includes('NINTENDO 64') || up === 'N64') return 'N64';
+    if (up.includes('NINTENDO DS') || up === 'DS' || up === 'NDS') return 'NDS';
+    if (up.includes('PLAYSTATION 1') || up === 'PLAYSTATION' || up === 'PS1') return 'PS1';
+    if (up.includes('DREAMCAST')) return 'DC';
+    if (up.includes('ARCADE')) return 'ARCADE';
+    if (up.includes('NEOGEO POCKET')) return 'NGP';
+    if (up.includes('VIRTUAL BOY')) return 'VBOY';
+    if (up.includes('MASTER SYSTEM')) return 'SMS';
+    if (up.includes('GAME GEAR')) return 'GG';
+    if (up.includes('MEGA DRIVE') || up.includes('GENESIS')) return 'MD';
+    return s.slice(0, 8) || 'RETRO';
+  }
+
   const CAROUSEL_CONSOLES = [
     // Emuladores con versión Demo (primero a la izquierda)
     { label: 'NES', iconKey: 'nes', consoleKey: 'nes' },
@@ -44,6 +139,11 @@
     { label: 'Arcade', iconKey: 'arcade', consoleKey: 'arcade' },
     { label: 'Game Boy Advance', iconKey: 'gba', consoleKey: 'gba' },
     { label: 'Mega Drive', iconKey: 'md', consoleKey: 'genesis' },
+    // Series multiplataforma entre los emuladores disponibles
+    { label: 'Mario Bros', iconKey: 'series_mario', consoleKey: 'series:mario', isSeries: true },
+    { label: 'Pokémon', iconKey: 'series_poke', consoleKey: 'series:pokemon', isSeries: true },
+    { label: 'Sonic', iconKey: 'series_sonic', consoleKey: 'series:sonic', isSeries: true },
+    { label: 'Metal Slug', iconKey: 'series_metalslug', consoleKey: 'series:metalslug', isSeries: true },
     // Emuladores Premium (después)
     { label: 'PS1', iconKey: 'psx', consoleKey: 'psx' },
     { label: 'Nintendo 64', iconKey: 'n64', consoleKey: 'n64' },
@@ -767,10 +867,14 @@
     const el = $('#consoleCarousel');
     if (!el) return;
     el.innerHTML = CAROUSEL_CONSOLES.map((c) => {
-      const isWeb = Boolean(BROWSER_CORES[c.consoleKey]);
+      const isSeries = Boolean(c.isSeries || getSeriesConfig(c.consoleKey));
+      const isWeb = !isSeries && Boolean(BROWSER_CORES[c.consoleKey]);
+      const badgeHtml = isSeries
+        ? '<span class="tile-web-badge tile-series-badge">Serie</span>'
+        : (isWeb ? '<span class="tile-web-badge">Demo</span>' : '');
       return `
-        <button type="button" class="console-tile ${isWeb ? 'playable' : ''}" data-f data-console="${c.consoleKey}">
-          ${isWeb ? '<span class="tile-web-badge">Demo</span>' : ''}
+        <button type="button" class="console-tile ${isWeb ? 'playable' : ''} ${isSeries ? 'series-tile' : ''}" data-f data-console="${c.consoleKey}">
+          ${badgeHtml}
           <img src="${consoleIconUrl(c.iconKey)}" alt="${escapeHtml(c.label)}" loading="lazy">
           <strong>${escapeHtml(c.label)}</strong>
         </button>
@@ -951,12 +1055,24 @@
     focusInitialElement();
   }
 
+  function getGamesForHub(consoleKey) {
+    const seriesCfg = getSeriesConfig(consoleKey);
+    if (seriesCfg) {
+      return state.games
+        .filter((g) => seriesCfg.matcher(g))
+        .slice()
+        .sort((a, b) => ((b.webPlayable ? 1 : 0) - (a.webPlayable ? 1 : 0)));
+    }
+    return state.games.filter((g) => g.consoleKey === consoleKey);
+  }
+
   function applyConsoleColors(consoleKey) {
     const view = $('#consoleView');
     const bgLayer = $('#consoleBgLayer');
     if (!view || !bgLayer) return;
 
-    const meta = state.consolesByKey.get(consoleKey);
+    const seriesCfg = getSeriesConfig(consoleKey);
+    const meta = seriesCfg ? seriesCfg.colors : state.consolesByKey.get(consoleKey);
     const s1 = meta?.s?.[0] || '#FF3C4E';
     const s2 = meta?.s?.[1] || '#FF7A5C';
     const bb = meta?.bb || s1;
@@ -1037,8 +1153,9 @@
     section.classList.remove('hidden');
 
     const activeIdx = state.topFeatIdx % games.length;
+    const seriesCfg = getSeriesConfig(state.currentConsoleKey);
     const meta = state.consolesByKey.get(state.currentConsoleKey);
-    const shortName = meta?.sh || state.currentConsoleKey?.toUpperCase() || 'TOP';
+    const shortName = seriesCfg?.shortName || meta?.sh || state.currentConsoleKey?.toUpperCase() || 'TOP';
 
     const rowsEl = $('#hubTopListRows');
     if (rowsEl) {
@@ -1116,14 +1233,16 @@
 
   function triggerFeaturedGameLaunch(topGame) {
     if (!topGame) return;
-    const match = findSupabaseGameMatch(topGame.t, state.currentConsoleKey);
+    const match = (topGame.id && state.games.find((g) => g.id === topGame.id))
+      || findSupabaseGameMatch(topGame.t, getSeriesConfig(state.currentConsoleKey) ? null : state.currentConsoleKey);
     if (match && match.webPlayable) {
       openLaunchOverlay(match);
     } else if (match) {
       openApkNotice(match.system, match.title);
     } else {
+      const seriesCfg = getSeriesConfig(state.currentConsoleKey);
       const meta = state.consolesByKey.get(state.currentConsoleKey);
-      openApkNotice(meta?.n || state.currentConsoleKey || 'Consola', topGame.t);
+      openApkNotice(seriesCfg?.name || meta?.n || state.currentConsoleKey || 'Consola', topGame.t);
     }
   }
 
@@ -1240,11 +1359,13 @@
 
     const isNes = consoleKey === 'nes';
     const isArcade = consoleKey === 'arcade';
+    const isSeries = Boolean(getSeriesConfig(consoleKey));
     grid.innerHTML = games.slice(0, 4).map((tg, idx) => {
       const cov = resolveAssetUrl(tg.i_asset || tg.i || '');
-      const match = findSupabaseGameMatch(tg.t, consoleKey);
+      const match = (tg.id && state.games.find((g) => g.id === tg.id)) || findSupabaseGameMatch(tg.t, isSeries ? null : consoleKey);
       const isWeb = Boolean(match && match.webPlayable);
       const cachedOk = cov && coverPreloadCache.get(cov) === 'ok';
+      const sysBadge = isSeries && tg.o ? `<div class="poster-badge"><small>CONSOLA</small><b>${escapeHtml(formatSystemShort(tg.o))}</b></div>` : '';
       return `
         <div class="cp-lib-item ${isNes ? 'nes-tall' : ''}">
           <div class="cp-lib-num">${idx + 1}</div>
@@ -1253,7 +1374,7 @@
             ${cov ? `<img src="${escapeHtml(cov)}" alt="${escapeHtml(tg.t)}" fetchpriority="high" decoding="async" class="${cachedOk ? 'loaded' : ''}" onload="this.classList.add('loaded')" onerror="this.remove()">` : ''}
             <div class="poster-scrim"></div>
             <span class="poster-mode-pill ${isWeb ? 'web' : ''}">${isWeb ? '▶ DEMO' : '⭐ PREMIUM'}</span>
-            ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : ''}
+            ${isArcade && tg.o ? `<div class="poster-badge"><small>TOP</small><b>${escapeHtml(tg.o)}</b></div>` : sysBadge}
             <div class="poster-title">${escapeHtml(tg.t)}</div>
           </button>
         </div>
@@ -1272,7 +1393,8 @@
 
     const token = ++hubImgQueueToken;
 
-    const allConsoleGames = state.games.filter((g) => g.consoleKey === consoleKey);
+    const isSeries = Boolean(getSeriesConfig(consoleKey));
+    const allConsoleGames = getGamesForHub(consoleKey);
     const q = state.consoleSearchQuery.trim().toLowerCase();
     let list = allConsoleGames;
 
@@ -1283,7 +1405,8 @@
       list = list.filter((g) =>
         g.title.toLowerCase().includes(q) ||
         g.genre.toLowerCase().includes(q) ||
-        g.year.toLowerCase().includes(q)
+        g.year.toLowerCase().includes(q) ||
+        g.system.toLowerCase().includes(q)
       );
     }
 
@@ -1296,7 +1419,7 @@
             ? 'No se pudo conectar con el catálogo. Pulsa el contador superior en Home para reintentar.'
             : (state.supabaseConnected === null
                 ? 'Cargando catálogo de juegos…'
-                : 'No hay juegos que coincidan con el filtro actual en esta consola.')}
+                : 'No hay juegos que coincidan con el filtro actual en esta colección.')}
         </div>
       `;
       return;
@@ -1315,13 +1438,16 @@
       } else if (cov && cacheStatus !== 'err') {
         imgTag = `<img data-cover-src="${escapeHtml(cov)}" alt="${escapeHtml(g.title)}" decoding="async">`;
       }
+      const badgeHtml = isSeries
+        ? `<div class="poster-badge"><small>CONSOLA</small><b>${escapeHtml(formatSystemShort(g.system))}</b></div>`
+        : (g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : '');
       return `
         <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-game-id="${escapeHtml(g.id)}" data-game-idx="${idx}">
           <div class="poster-fallback">${escapeHtml(g.title)}</div>
           ${imgTag}
           <div class="poster-scrim"></div>
           <span class="poster-mode-pill ${g.webPlayable ? 'web' : ''}">${g.webPlayable ? '▶ DEMO' : '⭐ PREMIUM'}</span>
-          ${g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : ''}
+          ${badgeHtml}
           <div class="poster-title">${escapeHtml(g.title)}</div>
         </button>
       `;
@@ -1366,9 +1492,10 @@
       chip.classList.toggle('active', chip.dataset.consoleFilter === 'all');
     });
 
+    const seriesCfg = getSeriesConfig(consoleKey);
     const meta = state.consolesByKey.get(consoleKey);
     const carouselMatch = CAROUSEL_CONSOLES.find((c) => c.consoleKey === consoleKey);
-    const displayName = meta?.n || carouselMatch?.label || consoleKey.toUpperCase();
+    const displayName = seriesCfg?.name || meta?.n || carouselMatch?.label || consoleKey.toUpperCase();
     const iconSrc = consoleIconUrl(meta?.ik || carouselMatch?.iconKey);
 
     applyConsoleColors(consoleKey);
@@ -1396,17 +1523,20 @@
     const scrollEl = $('#consoleScroll');
     if (scrollEl) scrollEl.scrollTop = 0;
 
-    const isWeb = Boolean(BROWSER_CORES[consoleKey]);
-    $('#hubWatermark').textContent = meta?.wm || displayName.toUpperCase();
+    const isWeb = !seriesCfg && Boolean(BROWSER_CORES[consoleKey]);
+    $('#hubWatermark').textContent = seriesCfg?.watermark || meta?.wm || displayName.toUpperCase();
     $('#hubConsoleIcon').src = iconSrc;
     $('#hubTitle').textContent = displayName;
-    $('#hubTagline').textContent = meta?.tg || 'Catálogo conectado en tiempo real.';
-    $('#hubTopListHeading').textContent = `TOP 4 · ${meta?.sh || displayName.toUpperCase()}`;
+    $('#hubTagline').textContent = seriesCfg?.tagline || meta?.tg || 'Catálogo conectado en tiempo real.';
+    $('#hubTopListHeading').textContent = `TOP 4 · ${seriesCfg?.shortName || meta?.sh || displayName.toUpperCase()}`;
     $('#hubLibSub').textContent = displayName;
 
     const makerChip = $('#hubMakerChip');
     if (makerChip) {
-      if (meta?.hm === 1 || (!meta?.mk && !meta?.y)) {
+      if (seriesCfg) {
+        makerChip.classList.remove('hidden');
+        makerChip.textContent = seriesCfg.makerChip;
+      } else if (meta?.hm === 1 || (!meta?.mk && !meta?.y)) {
         makerChip.classList.add('hidden');
       } else {
         makerChip.classList.remove('hidden');
@@ -1416,12 +1546,17 @@
 
     const modeChip = $('#hubPlayModeChip');
     if (modeChip) {
-      modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
-      modeChip.textContent = isWeb ? '▶ MODO DEMO' : '⭐ REQUIERE PASE PREMIUM';
+      if (seriesCfg) {
+        modeChip.className = 'cp-mode-chip series';
+        modeChip.textContent = '🎬 SERIE · MULTI-EMULADOR';
+      } else {
+        modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
+        modeChip.textContent = isWeb ? '▶ MODO DEMO' : '⭐ REQUIERE PASE PREMIUM';
+      }
     }
 
     const charImg = $('#hubCharImg');
-    const charSrc = resolveAssetUrl(meta?.c_asset || meta?.c || '');
+    const charSrc = seriesCfg ? seriesCfg.charAsset : resolveAssetUrl(meta?.c_asset || meta?.c || '');
     if (charImg) {
       charImg.classList.toggle('arcade-hero', consoleKey === 'arcade');
       if (charSrc) {
@@ -1433,12 +1568,13 @@
     }
 
     // Prepare TOP 4 items
-    const metaTop = Array.isArray(meta?.G) ? meta.G : [];
+    const metaTop = seriesCfg ? [] : (Array.isArray(meta?.G) ? meta.G : []);
     if (metaTop.length > 0) {
       state.topFeatGames = metaTop.slice(0, 4);
     } else {
-      const supTop = state.games.filter((g) => g.consoleKey === consoleKey).slice(0, 4);
+      const supTop = getGamesForHub(consoleKey).slice(0, 4);
       state.topFeatGames = supTop.map((g) => ({
+        id: g.id,
         t: g.title,
         y: g.year,
         d: g.developer,
@@ -1446,7 +1582,7 @@
         s: g.description,
         i: g.coverUrl,
         h: g.coverUrl,
-        o: g.webPlayable ? 'DEMO' : ''
+        o: seriesCfg ? formatSystemShort(g.system) : (g.webPlayable ? 'DEMO' : '')
       }));
     }
 

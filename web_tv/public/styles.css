@@ -1337,6 +1337,10 @@ body.theme-dark .me-col {
   color: #FFFFFF;
 }
 
+.tile-series-badge {
+  background: linear-gradient(135deg, #2563EB, #7C3AED);
+}
+
 /* Bottom Hint Bar (.hint) */
 .hint-bar {
   position: absolute;
@@ -1526,6 +1530,18 @@ body.theme-light .cp-mode-chip.web {
 
 body.theme-light .cp-mode-chip.apk {
   background: #D97706;
+  color: #FFFFFF;
+}
+
+.cp-mode-chip.series {
+  background: rgba(124, 58, 237, 0.24);
+  border: calc(1.5 * var(--u)) solid #A78BFA;
+  color: #DDD6FE;
+}
+
+body.theme-light .cp-mode-chip.series {
+  background: linear-gradient(135deg, #2563EB, #7C3AED);
+  border-color: transparent;
   color: #FFFFFF;
 }
 
