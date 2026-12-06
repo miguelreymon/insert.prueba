@@ -2086,10 +2086,10 @@ body.theme-light .cp-search-input {
   top: max(calc(24 * var(--u)), calc(136 * var(--u) - var(--top-scroll, 0px)));
   bottom: calc(24 * var(--u));
   z-index: 25;
-  border-radius: calc(40 * var(--u));
+  border-radius: calc(44 * var(--u));
   background: rgba(14, 14, 18, 0.84);
   border: calc(1 * var(--u)) solid rgba(255, 255, 255, 0.14);
-  padding: calc(18 * var(--u)) calc(14 * var(--u));
+  padding: calc(20 * var(--u)) calc(18 * var(--u));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2113,7 +2113,7 @@ body.theme-light .cp-rail {
   height: calc(36 * var(--u));
   flex: 0 0 calc(36 * var(--u));
   border-radius: 999px;
-  border: calc(1.5 * var(--u)) solid transparent;
+  border: calc(1 * var(--u)) solid transparent;
   background: transparent;
   color: var(--cp-tx, #FFFFFF);
   display: flex;
@@ -2132,12 +2132,12 @@ body.theme-light .cp-rail {
 
 .rail-btn.active {
   background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 body.theme-light .rail-btn.active {
-  background: rgba(16, 24, 40, 0.1);
-  border-color: rgba(16, 24, 40, 0.2);
+  background: rgba(16, 24, 40, 0.08);
+  border-color: rgba(16, 24, 40, 0.14);
 }
 
 .rail-btn img {
@@ -2148,46 +2148,40 @@ body.theme-light .rail-btn.active {
 }
 
 .cp-rail .rail-btn.is-rail-near {
-  height: calc(44 * var(--u));
-  flex-basis: calc(44 * var(--u));
-  transform: scale(1.13);
+  height: calc(48 * var(--u));
+  flex-basis: calc(48 * var(--u));
+  transform: scale(1.18);
   z-index: 6;
 }
 
 .cp-rail .rail-btn.is-rail-near img {
-  transform: scale(1.1);
+  transform: scale(1.14);
 }
 
 .cp-rail .rail-btn.is-rail-peak,
 body.gamepad-mode .cp-rail .rail-btn.is-focused,
 body:not(.gamepad-mode) .cp-rail .rail-btn:hover {
   z-index: 15;
-  height: calc(54 * var(--u));
-  flex-basis: calc(54 * var(--u));
-  transform: scale(1.32);
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 0 0 calc(2 * var(--u)) #FFFFFF,
-    0 0 0 calc(5 * var(--u)) var(--con-s1, var(--a1)),
-    0 calc(10 * var(--u)) calc(22 * var(--u)) rgba(0, 0, 0, 0.45);
+  height: calc(64 * var(--u));
+  flex-basis: calc(64 * var(--u));
+  transform: scale(1.48);
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.35);
 }
 
 body.theme-light .cp-rail .rail-btn.is-rail-peak,
 body.theme-light.gamepad-mode .cp-rail .rail-btn.is-focused,
 body.theme-light:not(.gamepad-mode) .cp-rail .rail-btn:hover {
-  background: #FFFFFF;
-  border-color: var(--con-s1, var(--a1));
-  box-shadow:
-    0 0 0 calc(2 * var(--u)) #FFFFFF,
-    0 0 0 calc(5 * var(--u)) var(--con-s1, var(--a1)),
-    0 calc(10 * var(--u)) calc(22 * var(--u)) rgba(16, 24, 40, 0.24);
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(16, 24, 40, 0.14);
+  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(16, 24, 40, 0.16);
 }
 
 .cp-rail .rail-btn.is-rail-peak img,
 body.gamepad-mode .cp-rail .rail-btn.is-focused img,
 body:not(.gamepad-mode) .cp-rail .rail-btn:hover img {
-  transform: scale(1.2);
+  transform: scale(1.26);
 }
 
 body:not(.gamepad-mode) .cp-rail .rail-btn.is-focused:not(.is-rail-peak):not(:hover) {
@@ -2198,20 +2192,20 @@ body:not(.gamepad-mode) .cp-rail .rail-btn.is-focused:not(.is-rail-peak):not(:ho
 
 .cp-rail-tip {
   position: fixed;
-  right: calc(120 * var(--u));
+  right: calc(130 * var(--u));
   top: 50%;
   z-index: 26;
   pointer-events: none;
   padding: calc(8 * var(--u)) calc(18 * var(--u));
   border-radius: 999px;
   background: rgba(14, 14, 18, 0.92);
-  border: calc(1.5 * var(--u)) solid var(--con-s1, rgba(255, 255, 255, 0.35));
+  border: calc(1 * var(--u)) solid rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
   font-size: calc(18 * var(--u));
   font-weight: 800;
   letter-spacing: calc(0.4 * var(--u));
   white-space: nowrap;
-  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.42);
+  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.38);
   opacity: 0;
   transform: translateY(-50%) translateX(calc(12 * var(--u))) scale(0.92);
   transition:
@@ -2222,8 +2216,9 @@ body:not(.gamepad-mode) .cp-rail .rail-btn.is-focused:not(.is-rail-peak):not(:ho
 
 body.theme-light .cp-rail-tip {
   background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(16, 24, 40, 0.12);
   color: #101828;
-  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(16, 24, 40, 0.18);
+  box-shadow: 0 calc(10 * var(--u)) calc(24 * var(--u)) rgba(16, 24, 40, 0.16);
 }
 
 .cp-rail-tip.is-visible {
