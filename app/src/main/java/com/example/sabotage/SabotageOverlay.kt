@@ -107,6 +107,10 @@ fun SabotageOverlay(
     world: Int,
     gameScoreGained: Int,
     finalResult: SabotageFinalResult?,
+    canConfigureStartPoint: Boolean = false,
+    hasSavedStartPoint: Boolean = false,
+    startPointToast: String? = null,
+    onSaveStartPoint: () -> Unit = {},
     onTriggerManualSabotage: () -> Unit,
     onRetryRun: () -> Unit,
     onExitToChallenges: () -> Unit,
@@ -142,6 +146,10 @@ fun SabotageOverlay(
                 sabotagesSurvived = sabotagesSurvived,
                 lives = lives,
                 maxLives = maxLives,
+                canConfigureStartPoint = canConfigureStartPoint,
+                hasSavedStartPoint = hasSavedStartPoint,
+                startPointToast = startPointToast,
+                onSaveStartPoint = onSaveStartPoint,
                 onTriggerManualSabotage = onTriggerManualSabotage
             )
         }
@@ -428,6 +436,10 @@ private fun SabotageCartoonHud(
     sabotagesSurvived: Int,
     lives: Int,
     maxLives: Int,
+    canConfigureStartPoint: Boolean,
+    hasSavedStartPoint: Boolean,
+    startPointToast: String?,
+    onSaveStartPoint: () -> Unit,
     onTriggerManualSabotage: () -> Unit
 ) {
     var remainingMs by remember(activeSabotage?.id) {
@@ -665,45 +677,140 @@ private fun SabotageCartoonHud(
             }
         }
 
-        // Bottom Center: Cartoon "Hacer Sabotaje" button (933x241 aspect 3.871)
+        // Transient confirmation toast when account 12344 saves the global start point
+        AnimatedVisibility(
+            visible = startPointToast != null,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f, animationSpec = tween(200)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xEB0B1224))
+                    .border(2.dp, Color(0xFF38BDF8), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .testTag("sabotage_start_point_toast")
+            ) {
+                Text(
+                    text = startPointToast.orEmpty(),
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        fontFamily = PressStart2PFontFamily,
+                        fontSize = 10.sp,
+                        lineHeight = 16.sp,
+                        color = Color(0xFFBAE6FD)
+                    )
+                )
+            }
+        }
+
+        // Bottom Center: Cartoon "Hacer Sabotaje" button + Account 12344 "Fijar Inicio" button
         var isPressed by remember { mutableStateOf(false) }
         val btnScale by animateFloatAsState(
             targetValue = if (isPressed) 0.93f else 1f,
             animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
             label = "btn_sab_scale"
         )
-        Box(
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp)
-                .defaultMinSize(minHeight = 48.dp)
-                .height((56f * widgetScale).dp)
-                .aspectRatio(933f / 241f)
-                .graphicsLayer {
-                    scaleX = btnScale
-                    scaleY = btnScale
-                }
-                .focusProperties { canFocus = false }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            isPressed = true
-                            tryAwaitRelease()
-                            isPressed = false
-                        },
-                        onTap = {
-                            onTriggerManualSabotage()
+                .padding(bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .height((56f * widgetScale).dp)
+                    .aspectRatio(933f / 241f)
+                    .graphicsLayer {
+                        scaleX = btnScale
+                        scaleY = btnScale
+                    }
+                    .focusProperties { canFocus = false }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                isPressed = true
+                                tryAwaitRelease()
+                                isPressed = false
+                            },
+                            onTap = {
+                                onTriggerManualSabotage()
+                            }
+                        )
+                    }
+                    .testTag("btn_hud_trigger_sabotage")
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.hud_btn_hacer_sabotaje),
+                    contentDescription = "Hacer Sabotaje",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            if (canConfigureStartPoint) {
+                var isStartPressed by remember { mutableStateOf(false) }
+                val startBtnScale by animateFloatAsState(
+                    targetValue = if (isStartPressed) 0.93f else 1f,
+                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                    label = "btn_sab_start_scale"
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .height((48f * widgetScale).coerceAtLeast(48f).dp)
+                        .graphicsLayer {
+                            scaleX = startBtnScale
+                            scaleY = startBtnScale
                         }
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                if (hasSavedStartPoint) {
+                                    listOf(Color(0xFF0EA5E9), Color(0xFF0369A1))
+                                } else {
+                                    listOf(Color(0xFFF59E0B), Color(0xFFB45309))
+                                }
+                            )
+                        )
+                        .border(
+                            width = 2.dp,
+                            color = if (hasSavedStartPoint) Color(0xFFBAE6FD) else Color(0xFFFEF08A),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .focusProperties { canFocus = false }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onPress = {
+                                    isStartPressed = true
+                                    tryAwaitRelease()
+                                    isStartPressed = false
+                                },
+                                onTap = {
+                                    onSaveStartPoint()
+                                }
+                            )
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                        .testTag("btn_sabotage_save_start_point")
+                ) {
+                    Text(
+                        text = if (hasSavedStartPoint) "💾 ACTUALIZAR INICIO" else "💾 FIJAR INICIO",
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontFamily = PressStart2PFontFamily,
+                            fontSize = (9f * widgetScale).coerceAtLeast(8f).sp,
+                            color = Color.White
+                        )
                     )
                 }
-                .testTag("btn_hud_trigger_sabotage")
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.hud_btn_hacer_sabotaje),
-                contentDescription = "Hacer Sabotaje",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
+            }
         }
     }
 }

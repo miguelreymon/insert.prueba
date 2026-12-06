@@ -35,8 +35,10 @@ const SUPABASE_STORAGE_PUBLIC = `${SUPABASE_BASE_URL}/storage/v1/object/public`;
 const SUPABASE_KEY = process.env.SUPABASE_KEY || 'sb_publishable_sDt_KaaLFQwIRcGOTqjHiA_3WIxRQV3';
 const ROM_CACHE_DIR = process.env.ROM_CACHE_DIR || path.join(os.tmpdir(), 'insertcoins-rom-cache');
 const ROM_CACHE_MAX_FILES = Number(process.env.ROM_CACHE_MAX_FILES || 60);
+const SABOTAGE_STATES_DIR = path.join(ROM_CACHE_DIR, 'sabotage-states');
 
 fs.mkdirSync(ROM_CACHE_DIR, { recursive: true });
+fs.mkdirSync(SABOTAGE_STATES_DIR, { recursive: true });
 
 const BROWSER_CORES = {
   nes: { core: 'fceumm', padSys: 'nes', label: 'Nintendo NES' },
@@ -527,6 +529,53 @@ app.get('/api/rom', async (req, res) => {
     fs.createReadStream(romPath).pipe(res);
   } catch (err) {
     res.status(502).json({ error: err.message || 'No se pudo cargar la ROM' });
+  }
+});
+
+function sanitizeSabotageKey(raw) {
+  const clean = String(raw || 'super_mario_bros_3').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  return clean.slice(0, 64) || 'super_mario_bros_3';
+}
+
+app.get('/api/sabotage-state', (req, res) => {
+  try {
+    const key = sanitizeSabotageKey(req.query.key);
+    const filePath = path.join(SABOTAGE_STATES_DIR, `${key}.json`);
+    if (!fs.existsSync(filePath)) {
+      return res.json({ ok: false, state: null });
+    }
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const parsed = JSON.parse(raw);
+    return res.json({ ok: true, state: parsed });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Error leyendo estado' });
+  }
+});
+
+app.post('/api/sabotage-state', express.json({ limit: '4mb' }), (req, res) => {
+  try {
+    const body = req.body || {};
+    if (String(body.pin || '').trim() !== '12344') {
+      return res.status(403).json({ ok: false, error: 'Solo la cuenta 12344 puede fijar el punto de inicio' });
+    }
+    const key = sanitizeSabotageKey(body.key);
+    const engine = String(body.engine || '').trim();
+    if (!engine || (!body.dataB64 && !body.dataJson)) {
+      return res.status(400).json({ ok: false, error: 'Estado inválido' });
+    }
+    const record = {
+      key,
+      engine,
+      dataB64: body.dataB64 || null,
+      dataJson: body.dataJson || null,
+      updatedBy: '12344',
+      updatedAt: Date.now()
+    };
+    const filePath = path.join(SABOTAGE_STATES_DIR, `${key}.json`);
+    fs.writeFileSync(filePath, JSON.stringify(record), 'utf8');
+    return res.json({ ok: true, updatedAt: record.updatedAt });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'Error guardando estado' });
   }
 });
 

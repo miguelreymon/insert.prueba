@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CoreManager
 import com.example.data.RomManager
+import com.example.data.UserProfileManager
 import com.example.model.getGameInfo
 import com.example.multiplayer.MatchRole
 import com.example.multiplayer.OnlineTurnMatchManager
@@ -93,6 +94,7 @@ import com.example.sabotage.ActiveSabotageEvent
 import com.example.sabotage.SabotageFinalResult
 import com.example.sabotage.SabotageOverlay
 import com.example.sabotage.SabotageScoring
+import com.example.sabotage.SabotageStartManager
 import com.example.sabotage.SabotageType
 import com.example.speedrun.SpeedrunManager
 import com.example.speedrun.SpeedrunOverlay
@@ -189,6 +191,8 @@ fun EmulatorScreen(
     val connectedPlayers by padServer?.connectedPlayers?.collectAsStateWithLifecycle(emptySet())
         ?: remember { mutableStateOf(emptySet()) }
     val onlineMatchState by OnlineTurnMatchManager.state.collectAsStateWithLifecycle()
+    val currentProfile by UserProfileManager.currentProfile.collectAsStateWithLifecycle()
+    val isSabotageAdmin = currentProfile.pin == "12344"
     val isOnlineTurnMatch = onlineMatchState.isInMatch
     val isMyOnlineTurn = onlineMatchState.isMyTurn
     val activeOnlinePort = if (isOnlineTurnMatch) onlineMatchState.mySlot else 0
@@ -426,6 +430,20 @@ fun EmulatorScreen(
     var manualTriggerSabotage by remember(isSabotageMode, sabotageRunId) { mutableIntStateOf(0) }
     var manualFinishSabotage by remember(isSabotageMode, sabotageRunId) { mutableIntStateOf(0) }
     var sabotageEventSeq by remember { mutableLongStateOf(1L) }
+    var hasSabotageStartPoint by remember(gameInfo) {
+        mutableStateOf(SabotageStartManager.hasSavedStartState(context, gameInfo))
+    }
+    var isRestoringSabotageStart by remember(isSabotageMode, sabotageRunId) {
+        mutableStateOf(isSabotageMode)
+    }
+    var sabotageStartToast by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(sabotageStartToast) {
+        if (sabotageStartToast != null) {
+            delay(2800)
+            sabotageStartToast = null
+        }
+    }
 
     LaunchedEffect(sabotageResult != null) {
         onSabotageResultVisibleChanged(sabotageResult != null)
@@ -515,9 +533,35 @@ fun EmulatorScreen(
         }
     }
 
+    // Restore global Sabotage starting moment (configured by account 12344) for ALL users
+    LaunchedEffect(isSabotageMode, sabotageRunId, isRomReady, isCoreReady, isEmulatorLoading, retroViewInstance) {
+        if (!isSabotageMode) {
+            isRestoringSabotageStart = false
+            return@LaunchedEffect
+        }
+        if (isEmulatorLoading || !isRomReady || !isCoreReady) return@LaunchedEffect
+        val retro = retroViewInstance ?: return@LaunchedEffect
+
+        isRestoringSabotageStart = true
+        delay(if (sabotageRunId == 0) 380L else 80L)
+        if (sabotageRunId == 0) {
+            runCatching { SabotageStartManager.syncFromCloudIfAvailable(context, gameInfo) }
+        }
+        val restored = SabotageStartManager.loadStartStateIntoRetroView(context, gameInfo, retro)
+        if (restored) {
+            hasSabotageStartPoint = true
+            sabotageElapsedMs = 0L
+            sabotagesSurvived = 0
+            sabotageLivesLost = 0
+            sabotageGameScoreDelta = 0
+            sabotageHasStartedGameplay = false
+        }
+        isRestoringSabotageStart = false
+    }
+
     // Sabotage clock ticker
-    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, sabotageResult == null) {
-        if (!isSabotageMode || isEmulatorLoading || sabotageResult != null) return@LaunchedEffect
+    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, isRestoringSabotageStart, sabotageResult == null) {
+        if (!isSabotageMode || isEmulatorLoading || isRestoringSabotageStart || sabotageResult != null) return@LaunchedEffect
         val startWallMs = System.currentTimeMillis()
         while (sabotageResult == null) {
             sabotageElapsedMs = System.currentTimeMillis() - startWallMs
@@ -526,8 +570,8 @@ fun EmulatorScreen(
     }
 
     // Sabotage SMB3 RAM telemetry + Goal Card / Game Over auto-detector
-    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, retroViewInstance, sabotageResult == null) {
-        if (!isSabotageMode || isEmulatorLoading || sabotageResult != null) return@LaunchedEffect
+    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, isRestoringSabotageStart, retroViewInstance, sabotageResult == null) {
+        if (!isSabotageMode || isEmulatorLoading || isRestoringSabotageStart || sabotageResult != null) return@LaunchedEffect
         val retro = retroViewInstance ?: return@LaunchedEffect
         delay(800)
 
@@ -593,8 +637,8 @@ fun EmulatorScreen(
     }
 
     // Random Sabotage Director Loop (triggers random chaos every 8.5s - 12s during level)
-    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, retroViewInstance, sabotageResult == null) {
-        if (!isSabotageMode || isEmulatorLoading || retroViewInstance == null || sabotageResult != null) return@LaunchedEffect
+    LaunchedEffect(isSabotageMode, sabotageRunId, isEmulatorLoading, isRestoringSabotageStart, retroViewInstance, sabotageResult == null) {
+        if (!isSabotageMode || isEmulatorLoading || isRestoringSabotageStart || retroViewInstance == null || sabotageResult != null) return@LaunchedEffect
         delay(5500)
         var lastType: SabotageType? = null
         val allTypes = SabotageType.entries
@@ -1906,10 +1950,31 @@ fun EmulatorScreen(
                 world = sabotageWorld,
                 gameScoreGained = sabotageGameScoreDelta,
                 finalResult = sabotageResult,
+                canConfigureStartPoint = isSabotageAdmin,
+                hasSavedStartPoint = hasSabotageStartPoint,
+                startPointToast = sabotageStartToast,
+                onSaveStartPoint = {
+                    val retro = retroViewInstance
+                    if (retro == null || isRestoringSabotageStart) {
+                        sabotageStartToast = "Esperando carga del juego..."
+                    } else {
+                        coroutineScope.launch {
+                            val ok = SabotageStartManager.saveStartStateFromRetroView(context, gameInfo, retro)
+                            if (ok) {
+                                hasSabotageStartPoint = true
+                                sabotageStartToast = "✓ ¡MOMENTO DE INICIO GUARDADO!\nTodos los usuarios empezarán desde aquí."
+                            } else {
+                                sabotageStartToast = "No se pudo guardar el estado actual."
+                            }
+                        }
+                    }
+                },
                 onTriggerManualSabotage = { manualTriggerSabotage++ },
                 onRetryRun = {
                     coroutineScope.launch {
-                        retroViewInstance?.reset()
+                        if (!SabotageStartManager.hasSavedStartState(context, gameInfo)) {
+                            retroViewInstance?.reset()
+                        }
                         sabotageRunId++
                         runCatching { focusRequester.requestFocus() }
                     }

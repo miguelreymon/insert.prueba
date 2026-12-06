@@ -572,6 +572,7 @@
       <div class="sab-hud-bottom">
         <button type="button" id="sabTriggerBtn" class="sab-action-btn">⚡ Sabotear ahora</button>
         <button type="button" id="sabFinishBtn" class="sab-action-btn">🏁 Cerrar y puntuar</button>
+        <button type="button" id="sabSetStartBtn" class="sab-action-btn" style="display:none;border-color:rgba(56,189,248,0.7);color:#bae6fd">💾 Fijar inicio (12344)</button>
       </div>
     </div>
     <div id="sabResultModal" class="sab-result">
@@ -1919,6 +1920,37 @@
             '    if (!sentVid) postMessage({ t: "v_ack" });',
             '    return;',
             '  }',
+            '  if (m.t === "save_state") {',
+            '    try {',
+            '      if (!ready || !mod || !mod._retro_serialize_size || !mod._retro_serialize) { postMessage({ t: "state_saved", ok: false }); return; }',
+            '      var sz = mod._retro_serialize_size();',
+            '      if (!sz || sz <= 0) { postMessage({ t: "state_saved", ok: false }); return; }',
+            '      var sp = mod._malloc(sz);',
+            '      if (!sp) { postMessage({ t: "state_saved", ok: false }); return; }',
+            '      var okSave = !!mod._retro_serialize(sp, sz);',
+            '      if (!okSave) { mod._free(sp); postMessage({ t: "state_saved", ok: false }); return; }',
+            '      var copy = new Uint8Array(sz);',
+            '      copy.set(mod.HEAPU8.subarray(sp, sp + sz));',
+            '      mod._free(sp);',
+            '      postMessage({ t: "state_saved", ok: true, buf: copy.buffer }, [copy.buffer]);',
+            '    } catch (_e) { postMessage({ t: "state_saved", ok: false }); }',
+            '    return;',
+            '  }',
+            '  if (m.t === "load_state") {',
+            '    try {',
+            '      if (!ready || !mod || !m.buf || !mod._retro_unserialize) { postMessage({ t: "state_loaded", ok: false }); return; }',
+            '      var bytes = new Uint8Array(m.buf);',
+            '      if (!bytes.length) { postMessage({ t: "state_loaded", ok: false }); return; }',
+            '      var lp = mod._malloc(bytes.length);',
+            '      if (!lp) { postMessage({ t: "state_loaded", ok: false }); return; }',
+            '      mod.HEAPU8.set(bytes, lp);',
+            '      var okLoad = !!mod._retro_unserialize(lp, bytes.length);',
+            '      mod._free(lp);',
+            '      if (okLoad) stepOne(false);',
+            '      postMessage({ t: "state_loaded", ok: okLoad });',
+            '    } catch (_e) { postMessage({ t: "state_loaded", ok: false }); }',
+            '    return;',
+            '  }',
             '  if (m.t === "init") {',
             '    hwRate = m.hwRate || 48000;',
             '    audioActive = !!m.active;',
@@ -2179,6 +2211,44 @@
               pushAudioSamples(m.b, m.n);
             } else if (m.t === 'ram' && typeof window.__icSabotageHook === 'function') {
               window.__icSabotageHook(m);
+            } else if (m.t === 'state_saved' && typeof window.__icOnFceStateSaved === 'function') {
+              window.__icOnFceStateSaved(m);
+            } else if (m.t === 'state_loaded' && typeof window.__icOnFceStateLoaded === 'function') {
+              window.__icOnFceStateLoaded(m);
+            }
+          };
+
+          window.__icSabotageStateBridge = {
+            engine: 'fceumm',
+            save: function () {
+              return new Promise(function (res) {
+                window.__icOnFceStateSaved = function (msg) {
+                  window.__icOnFceStateSaved = null;
+                  if (!msg || !msg.ok || !msg.buf) return res(null);
+                  var bytes = new Uint8Array(msg.buf);
+                  var bin = '';
+                  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                  res({ engine: 'fceumm', dataB64: btoa(bin) });
+                };
+                w.postMessage({ t: 'save_state' });
+              });
+            },
+            load: function (record) {
+              return new Promise(function (res) {
+                if (!record || record.engine !== 'fceumm' || !record.dataB64) return res(false);
+                try {
+                  var bin = atob(record.dataB64);
+                  var bytes = new Uint8Array(bin.length);
+                  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  window.__icOnFceStateLoaded = function (msg) {
+                    window.__icOnFceStateLoaded = null;
+                    res(Boolean(msg && msg.ok));
+                  };
+                  w.postMessage({ t: 'load_state', buf: bytes.buffer }, [bytes.buffer]);
+                } catch (_e) {
+                  res(false);
+                }
+              });
             }
           };
 
@@ -2241,6 +2311,21 @@
             '    if (m.extra > 0) stepOne(true);',
             '    stepOne(false);',
             '    if (!sentVid) postMessage({ t: "v_ack" });',
+            '    return;',
+            '  }',
+            '  if (m.t === "save_state") {',
+            '    try {',
+            '      if (!nes || typeof nes.toJSON !== "function") { postMessage({ t: "state_saved", ok: false }); return; }',
+            '      postMessage({ t: "state_saved", ok: true, engine: "jsnes", json: nes.toJSON() });',
+            '    } catch (_e) { postMessage({ t: "state_saved", ok: false }); }',
+            '    return;',
+            '  }',
+            '  if (m.t === "load_state") {',
+            '    try {',
+            '      if (!nes || typeof nes.fromJSON !== "function" || !m.json) { postMessage({ t: "state_loaded", ok: false }); return; }',
+            '      nes.fromJSON(m.json);',
+            '      postMessage({ t: "state_loaded", ok: true });',
+            '    } catch (_e) { postMessage({ t: "state_loaded", ok: false }); }',
             '    return;',
             '  }',
             '  if (m.t === "init") {',
@@ -2327,6 +2412,31 @@
             if (m.t === 'v_ack') { if (inFlight > 0) inFlight--; return; }
             if (m.t === 'a') { pushAudioSamples(m.b, m.n); }
             else if (m.t === 'ram' && typeof window.__icSabotageHook === 'function') { window.__icSabotageHook(m); }
+            else if (m.t === 'state_saved' && typeof window.__icOnJsnesStateSaved === 'function') { window.__icOnJsnesStateSaved(m); }
+            else if (m.t === 'state_loaded' && typeof window.__icOnJsnesStateLoaded === 'function') { window.__icOnJsnesStateLoaded(m); }
+          };
+          window.__icSabotageStateBridge = {
+            engine: 'jsnes',
+            save: function () {
+              return new Promise(function (res) {
+                window.__icOnJsnesStateSaved = function (msg) {
+                  window.__icOnJsnesStateSaved = null;
+                  if (!msg || !msg.ok || !msg.json) return res(null);
+                  res({ engine: 'jsnes', dataJson: msg.json });
+                };
+                w.postMessage({ t: 'save_state' });
+              });
+            },
+            load: function (record) {
+              return new Promise(function (res) {
+                if (!record || record.engine !== 'jsnes' || !record.dataJson) return res(false);
+                window.__icOnJsnesStateLoaded = function (msg) {
+                  window.__icOnJsnesStateLoaded = null;
+                  res(Boolean(msg && msg.ok));
+                };
+                w.postMessage({ t: 'load_state', json: record.dataJson });
+              });
+            }
           };
           var isAudioOn = !soundMuted && !!audioCtx && audioCtx.state === 'running';
           w.postMessage({ t: 'init', rom: romBin, hwRate: hwRate, active: isAudioOn, sabotage: !!(cfg.sabotage && isNes) });
@@ -4045,6 +4155,81 @@
       }
 
       renderLives();
+
+      var SAB_STATE_KEY = 'super_mario_bros_3';
+      var SAB_LOCAL_KEY = 'ic_sabotage_start_' + SAB_STATE_KEY;
+      var activePin = '';
+      try {
+        activePin = sessionStorage.getItem('ic_tv_auth') || localStorage.getItem('ic_active_pin') || '';
+      } catch (_e) {}
+      var setStartBtn = document.getElementById('sabSetStartBtn');
+      if (setStartBtn && activePin === '12344') {
+        setStartBtn.style.display = 'inline-flex';
+        setStartBtn.addEventListener('click', async function () {
+          var bridge = window.__icSabotageStateBridge;
+          if (!bridge || typeof bridge.save !== 'function') return;
+          setStartBtn.disabled = true;
+          var saved = await bridge.save();
+          setStartBtn.disabled = false;
+          if (!saved) return;
+          var payload = {
+            key: SAB_STATE_KEY,
+            pin: '12344',
+            engine: saved.engine,
+            dataB64: saved.dataB64 || null,
+            dataJson: saved.dataJson || null,
+            updatedAt: Date.now()
+          };
+          try { localStorage.setItem(SAB_LOCAL_KEY, JSON.stringify(payload)); } catch (_e) {}
+          try {
+            await fetch('/api/sabotage-state', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } catch (_e) {}
+          setStartBtn.textContent = '✓ ¡Inicio guardado para todos!';
+          setTimeout(function () {
+            setStartBtn.textContent = '💾 Fijar inicio (12344)';
+          }, 2500);
+        });
+      }
+
+      (async function autoRestoreGlobalSabotageStart() {
+        var record = null;
+        try {
+          var resp = await fetch('/api/sabotage-state?key=' + encodeURIComponent(SAB_STATE_KEY));
+          if (resp.ok) {
+            var json = await resp.json();
+            if (json && json.ok && json.state) record = json.state;
+          }
+        } catch (_e) {}
+        if (!record) {
+          try {
+            var raw = localStorage.getItem(SAB_LOCAL_KEY);
+            if (raw) record = JSON.parse(raw);
+          } catch (_e) {}
+        }
+        if (!record) return;
+        for (var tries = 0; tries < 40 && !finished; tries++) {
+          var bridge = window.__icSabotageStateBridge;
+          if (bridge && typeof bridge.load === 'function') {
+            var ok = await bridge.load(record);
+            if (ok) {
+              startAtMs = Date.now();
+              elapsedMs = 0;
+              survived = 0;
+              livesLost = 0;
+              gameScoreDelta = 0;
+              startScore = null;
+              hasStartedGameplay = false;
+              break;
+            }
+          }
+          await new Promise(function (r) { setTimeout(r, 200); });
+        }
+      })();
+
       document.getElementById('sabTriggerBtn')?.addEventListener('click', function () {
         if (!finished) startSabotage(null);
       });

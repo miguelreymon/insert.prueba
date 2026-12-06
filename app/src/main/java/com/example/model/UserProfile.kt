@@ -37,6 +37,14 @@ val DEFAULT_PROFILES = mapOf(
         level = 35,
         gamesPlayed = 25
     ),
+    "12344" to UserProfile(
+        pin = "12344",
+        username = "Socio VIP",
+        avatarEmoji = "👑",
+        title = "Admin · Sabotajes",
+        level = 99,
+        gamesPlayed = 50
+    ),
     "12345" to UserProfile(
         pin = "12345",
         username = "Invitado",
