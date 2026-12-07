@@ -2522,15 +2522,26 @@
 
   function openApkNotice(systemName, gameTitle) {
     const textEl = $('#apkModalText');
-    const cleanSys = systemName || 'Insert Coins';
-    const cleanTitle = gameTitle || cleanSys;
-    state.checkoutContext = cleanTitle === cleanSys ? cleanSys : `${cleanTitle} (${cleanSys})`;
+    const cleanSys = String(systemName || '').trim();
+    const cleanTitle = String(gameTitle || '').trim();
+    const hasSpecificTarget = Boolean(cleanTitle || cleanSys);
+    state.checkoutContext = hasSpecificTarget
+      ? (cleanTitle && cleanSys && cleanTitle !== cleanSys ? `${cleanTitle} (${cleanSys})` : (cleanTitle || cleanSys))
+      : 'Pase Premium Insert Coins';
 
     if (textEl) {
       if (!state.isPremium) {
-        textEl.innerHTML = `Estás en <strong>Modo Invitado</strong>. Escanea el código QR con tu móvil para crear tu cuenta Premium y desbloquear <strong>${escapeHtml(cleanTitle)}</strong> (${escapeHtml(cleanSys)}) y todo el catálogo al instante.`;
+        if (cleanTitle && cleanSys && cleanTitle !== cleanSys) {
+          textEl.innerHTML = `Estás en <strong>Modo Invitado</strong>. Escanea el código QR con tu móvil para activar tu <strong>Pase Premium</strong> y desbloquear <strong>${escapeHtml(cleanTitle)}</strong> (${escapeHtml(cleanSys)}) junto con todo el catálogo al instante.`;
+        } else if (hasSpecificTarget) {
+          textEl.innerHTML = `Estás en <strong>Modo Invitado</strong>. Escanea el código QR con tu móvil para activar tu <strong>Pase Premium</strong> y desbloquear <strong>${escapeHtml(cleanTitle || cleanSys)}</strong> junto con todo el catálogo al instante.`;
+        } else {
+          textEl.innerHTML = 'Estás en <strong>Modo Invitado</strong>. Escanea el código QR con tu móvil para crear tu <strong>cuenta Premium</strong> y desbloquear todo el catálogo, todas las consolas y los retos al instante.';
+        }
       } else {
-        textEl.innerHTML = `<strong>${escapeHtml(cleanTitle)}</strong> (${escapeHtml(cleanSys)}) está disponible en la edición completa. Puedes gestionar o ampliar tu pase desde el checkout móvil.`;
+        textEl.innerHTML = hasSpecificTarget
+          ? `<strong>${escapeHtml(cleanTitle || cleanSys)}</strong> está disponible con tu Pase Premium activo.`
+          : 'Tu Pase Premium está activo para disfrutar de todo el catálogo.';
       }
     }
 
@@ -3876,7 +3887,7 @@
     });
     $('#heroAccountBtn')?.addEventListener('click', () => {
       if (!state.isPremium) {
-        openApkNotice('Pase Premium', 'Crear cuenta Premium');
+        openApkNotice();
       } else {
         renderUniverseUI();
         openModal('accountModal');
@@ -3884,29 +3895,13 @@
     });
     $('#accUpgradeBtn')?.addEventListener('click', () => {
       closeModal('accountModal');
-      openApkNotice('Pase Premium', 'Crear cuenta Premium');
+      openApkNotice();
     });
     $('#accEnterPinBtn')?.addEventListener('click', () => {
       lockToPinScreen();
     });
     $('#accLogoutBtn')?.addEventListener('click', () => {
       lockToPinScreen();
-    });
-    $('#checkoutOpenTabBtn')?.addEventListener('click', () => {
-      const url = getCheckoutUrl();
-      try {
-        if (typeof window.open === 'function') {
-          const w = window.open(url, '_blank', 'noopener');
-          if (!w) location.href = url;
-        } else {
-          location.href = url;
-        }
-      } catch (_e) {
-        location.href = url;
-      }
-    });
-    $('#checkoutQuickDemoBtn')?.addEventListener('click', () => {
-      simulateInstantCheckout();
     });
     $('#navMandosBtn')?.addEventListener('click', () => {
       ensureRoomStarted();
@@ -3915,7 +3910,7 @@
     });
     $('#navPremiumBtn')?.addEventListener('click', () => {
       if (!state.isPremium) {
-        openApkNotice('Pase Premium', 'Todo el catálogo y Retos');
+        openApkNotice();
       } else {
         renderUniverseUI();
         openModal('accountModal');

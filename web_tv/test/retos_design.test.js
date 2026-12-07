@@ -522,8 +522,15 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
   const publicDir = path.join(__dirname, '../public');
   const checkoutHtml = fs.readFileSync(path.join(publicDir, 'checkout.html'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(publicDir, 'styles.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8');
   const qrJs = fs.readFileSync(path.join(publicDir, 'qr.js'), 'utf8');
+
+  // Verify removed checkout/demo buttons & Shopify copy, and left-aligned Retos rows
+  assert.equal(indexHtml.includes('checkoutOpenTabBtn'), false);
+  assert.equal(indexHtml.includes('checkoutQuickDemoBtn'), false);
+  assert.equal(indexHtml.includes('Shopify'), false);
+  assert.match(stylesCss, /\.rt-row\s*\{[^}]*text-align:\s*left;/);
 
   // Verify checkout.html script parses cleanly
   const chkScripts = [...checkoutHtml.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/g)];
@@ -554,6 +561,7 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
 
   let perfNow = 0;
   let launchedUrl = '';
+  let latestCheckoutBc = null;
   const windowObj = {
     document,
     TextEncoder,
@@ -573,6 +581,15 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
     innerHeight: 1080,
     Image: class { set src(_) {} },
     WebSocket: class { close() {} send() {} },
+    BroadcastChannel: class {
+      constructor(name) {
+        this.name = name;
+        this.onmessage = null;
+        if (name === 'ic_checkout') latestCheckoutBc = this;
+      }
+      postMessage() {}
+      close() {}
+    },
     URLSearchParams,
     requestAnimationFrame(cb) { perfNow += 1500; cb(perfNow); return 1; },
     cancelAnimationFrame() {},
@@ -604,6 +621,14 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
   assert.equal(document.querySelector('#heroAccountBtn').textContent, 'Hazte Premium');
   assert.equal(sessionStore.get('ic_tv_auth'), 'guest');
 
+  // Verify generic Premium CTA modal copy has no awkward "Crear cuenta Premium (Pase Premium)" phrasing
+  document.querySelector('#heroAccountBtn').click();
+  assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
+  assert.equal(document.querySelector('#apkModalText').textContent.includes('Crear cuenta Premium (Pase Premium)'), false);
+  assert.equal(document.querySelector('#checkoutOpenTabBtn'), null);
+  assert.equal(document.querySelector('#checkoutQuickDemoBtn'), null);
+  document.querySelector('#apkModalCloseBtn').click();
+
   // 2. Open NES Hub -> first games are ▶ DEMO, 5th (Ninja Gaiden) is 🔒 PREMIUM
   document.querySelector('#consoleCarousel .console-tile[data-console="nes"]').click();
   const cards = document.querySelectorAll('#hubGamesGrid .poster-card');
@@ -616,13 +641,24 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
   assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
   assert.equal(document.querySelector('#checkoutQrWrap').innerHTML.includes('<svg'), true, 'QR Checkout SVG must render');
 
-  // 3. Trigger instant simulated checkout -> unlocks Premium, saves 5-digit PIN, updates badges live
-  document.querySelector('#checkoutQuickDemoBtn').click();
+  // 3. Trigger QR checkout completion via BroadcastChannel -> unlocks Premium, saves 5-digit PIN, updates badges live
+  const generatedPin = '72419';
+  assert.ok(latestCheckoutBc && typeof latestCheckoutBc.onmessage === 'function', 'Checkout listener must register BroadcastChannel');
+  latestCheckoutBc.onmessage({
+    data: {
+      t: 'checkout_success',
+      account: {
+        pin: generatedPin,
+        name: 'Jugador Demo VIP',
+        email: 'demo@insertcoins.es',
+        plan: 'annual',
+        planLabel: 'Pase Anual'
+      }
+    }
+  });
   const savedAccounts = JSON.parse(localStore.get('ic_accounts') || '[]');
   assert.equal(savedAccounts.length, 1);
-  const generatedPin = savedAccounts[0].pin;
-  assert.match(generatedPin, /^\d{5}$/);
-  assert.notEqual(generatedPin, '12344');
+  assert.equal(savedAccounts[0].pin, generatedPin);
 
   // Verify live unlock: Ninja Gaiden now shows ▶ JUGAR and hero shows user name
   assert.equal(document.querySelector('#heroUsername').textContent, 'Jugador Demo VIP');
