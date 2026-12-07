@@ -46,6 +46,7 @@ commonsCompress = "1.26.1"
 tukaaniXz = "1.9"
 ktor = "3.0.3"
 zxingCore = "3.5.3"
+streamWebrtc = "1.3.10"
 
 
 [libraries]
@@ -107,6 +108,7 @@ tukaani-xz = { group = "org.tukaani", name = "xz", version.ref = "tukaaniXz" }
 ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio", version.ref = "ktor" }
 ktor-server-websockets = { group = "io.ktor", name = "ktor-server-websockets", version.ref = "ktor" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
+stream-webrtc-android = { group = "io.getstream", name = "stream-webrtc-android", version.ref = "streamWebrtc" }
 
 
 [plugins]

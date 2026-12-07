@@ -4002,6 +4002,13 @@ body.theme-dark .rp-tv-hint span {
   border: calc(1.5 * var(--u)) solid rgba(255, 209, 102, 0.5);
 }
 
+.tile-web-badge.tile-native-badge {
+  background: linear-gradient(135deg, #0284C7, #2563EB);
+  color: #FFFFFF;
+  border: calc(1.5 * var(--u)) solid rgba(125, 211, 252, 0.72);
+  box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(14, 165, 233, 0.45);
+}
+
 /* Retos lock/demo chip */
 .rp-rk-lock {
   display: inline-block;

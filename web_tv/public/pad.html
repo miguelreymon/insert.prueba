@@ -32,6 +32,13 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 .sb.prank.sent{border-color:#16a34a;background:rgba(34,197,94,.28)}
 #camvid{position:fixed;left:-9999px;top:-9999px;width:120px;height:120px;opacity:0;pointer-events:none}
 .sb:focus-visible{outline:3px solid #0a6cc4}
+#nativeBanner{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:12px;max-width:min(94vw,640px);padding:10px 14px;border-radius:16px;background:linear-gradient(135deg,#0c1e3a,#0f172a);border:1.5px solid rgba(56,189,248,.7);box-shadow:0 14px 36px rgba(0,0,0,.65);color:#f8fafc}
+#nativeBanner.show{display:flex}
+.nb-info{flex:1;min-width:0}
+.nb-info strong{display:block;font-size:13px;color:#38bdf8;letter-spacing:.3px}
+.nb-info small{display:block;font-size:11px;color:#cbd5e1;line-height:1.25}
+.nb-open{border:0;border-radius:11px;min-height:44px;padding:0 16px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font:900 13px/1 Nunito,Arial,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px rgba(14,165,233,.4)}
+.nb-skip{border:1px solid rgba(255,255,255,.22);border-radius:11px;min-height:44px;padding:0 12px;background:rgba(255,255,255,.06);color:#cbd5e1;font:800 12px/1 Nunito,Arial,sans-serif;cursor:pointer;white-space:nowrap}
 
 /* === NES SKIN === */
 .skin-nes #pad{width:min(96cqw,211cqh);aspect-ratio:2.2/1}
@@ -415,6 +422,14 @@ body.wheel-mode:not(.sab-mode) #wheelDeck{display:flex}
   </div>
 </div>
 
+<div id="nativeBanner" role="dialog" aria-label="Abrir app nativa Insert Coins">
+  <div class="nb-info">
+    <strong>📱 MODO APP NATIVA (CLAVE 77777)</strong>
+    <small>Abre la app Insert Coins en tu móvil para jugar PS1 y retransmitir a la TV en HD</small>
+  </div>
+  <button type="button" class="nb-open" id="openNativeAppBtn">Abrir App Nativa</button>
+  <button type="button" class="nb-skip" id="dismissNativeAppBtn">Mando Web</button>
+</div>
 <div class="cover" id="go"><div><button id="gob">▶ TOCA PARA JUGAR</button><p>Se abrirá en pantalla completa. Puedes activar tu cámara en directo desde el mando en cualquier juego.</p></div></div>
 <div class="cover" id="skm" role="dialog" aria-modal="true" aria-label="Elegir skin de mando"><div class="skbox"><h3>ELEGIR MANDO</h3><div class="skgrid"><button class="sko" data-sk="auto">🔄 AUTOMÁTICO<small>Detecta el emulador de la TV</small></button><button class="sko" data-sk="wheel">🏎️ VOLANTE<small>Gira el móvil en juegos de coches</small></button><button class="sko" data-sk="nes">🎮 NES<small>8-bit Clásico (A/B)</small></button><button class="sko" data-sk="snes">🕹️ SUPER NINTENDO<small>A/B/X/Y + L/R</small></button><button class="sko" data-sk="ps1">🎯 PLAYSTATION<small>DualShock + Analógicos</small></button><button class="sko" data-sk="arcade">🕹️ ARCADE<small>Palanca + 8 botones</small></button></div><button class="skx" id="skc">CERRAR</button></div></div>
 <div class="cover" id="prm" role="dialog" aria-modal="true" aria-label="Enviar meme GIF al rival"><div class="skbox prbox"><h3>ENVIAR MEME</h3><p class="prnote" id="prNote">Se envía al otro jugador y se reproduce al lado de su avatar</p><div class="prgrid"><button class="sko" data-prank="monkey"><img class="prgif" src="/assets/memes/monkey.gif" alt="Mono sospechoso"><small>¿Qué miras?</small></button><button class="sko" data-prank="dance"><img class="prgif" src="/assets/memes/dance.gif" alt="Baile feliz"><small>¡A bailar!</small></button><button class="sko" data-prank="spit"><img class="prgif" src="/assets/memes/spit.gif" alt="Escupitajo de risa"><small>¡Qué dices!</small></button></div><button class="skx" id="prc">CERRAR</button></div></div>
@@ -532,6 +547,7 @@ const $ = s => document.querySelector(s);
 const QS = new URLSearchParams(location.search);
 let ROOM = (QS.get('room') || '').trim().toUpperCase();
 let THIS_SYS = (['nes', 'snes', 'ps1', 'arcade'].includes((QS.get('sys') || '').toLowerCase())) ? QS.get('sys').toLowerCase() : 'snes';
+let NATIVE_APP_MODE = QS.get('native') === '1';
 let manualSkin = QS.get('manual') === '1';
 const CAN_VIB = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 let snd = true, vib = CAN_VIB, AC, cur = new Set(), lock;
@@ -1505,7 +1521,56 @@ setInterval(() => {
   sendMsg({ t: 'ping', sys: THIS_SYS, manual: manualSkin });
 }, 6000);
 
+function buildNativeAppUrls() {
+  const qs = new URLSearchParams();
+  if (ROOM) qs.set('room', ROOM);
+  qs.set('sys', THIS_SYS || 'ps1');
+  qs.set('origin', location.origin);
+  const customUrl = `insertcoins://pad?${qs.toString()}`;
+  const intentUrl = `intent://pad?${qs.toString()}#Intent;scheme=insertcoins;package=com.aistudio.insertcoins.rkbvwx;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+  return { customUrl, intentUrl };
+}
+
+function setupNativeBanner() {
+  if (!NATIVE_APP_MODE || !ROOM) return;
+  const banner = $('#nativeBanner');
+  if (banner) banner.classList.add('show');
+  const openBtn = $('#openNativeAppBtn');
+  const skipBtn = $('#dismissNativeAppBtn');
+  if (openBtn) {
+    openBtn.onclick = () => {
+      const { customUrl, intentUrl } = buildNativeAppUrls();
+      const isAndroid = /Android/i.test(navigator.userAgent || '');
+      try {
+        window.location.href = isAndroid ? intentUrl : customUrl;
+      } catch (_e) {
+        window.location.href = customUrl;
+      }
+    };
+  }
+  if (skipBtn) {
+    skipBtn.onclick = () => { if (banner) banner.classList.remove('show'); };
+  }
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  const tryKey = 'ic_native_launch_tried_' + ROOM;
+  if (isAndroid && !sessionStorage.getItem(tryKey)) {
+    try { sessionStorage.setItem(tryKey, '1'); } catch (_e) {}
+    setTimeout(() => {
+      const { customUrl } = buildNativeAppUrls();
+      try {
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = customUrl;
+        document.body.appendChild(iframe);
+        setTimeout(() => { try { iframe.remove(); } catch (_e) {} }, 1500);
+      } catch (_e) {}
+      try { window.location.href = customUrl; } catch (_e) {}
+    }, 240);
+  }
+}
+
 renderSkin(THIS_SYS);
+setupNativeBanner();
 if (ROOM) {
   connect();
 } else {

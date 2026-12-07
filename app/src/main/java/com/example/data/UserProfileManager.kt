@@ -22,7 +22,7 @@ object UserProfileManager {
     private const val PREFS_NAME = "insert_coins_user_profiles"
     private const val KEY_LAST_PIN = "last_active_pin"
 
-    val VALID_PINS = setOf("11111", "22222", "33333", "12344", "12345")
+    val VALID_PINS = setOf("11111", "22222", "33333", "12344", "12345", "77777")
 
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

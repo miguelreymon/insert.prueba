@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">Insert Coins</string>
+    <string name="stream_notif_channel_name">Transmisión a TV</string>
+    <string name="stream_notif_title">Insert Coins · Host TV en directo</string>
+    <string name="stream_notif_text">Ejecutando PS1 y transmitiendo vídeo y audio a tu Smart TV</string>
+    <string name="companion_connected_label">CONECTADO A TV</string>
+    <string name="companion_waiting_label">ESPERANDO JUEGO DE PS1 EN LA TV…</string>
+    <string name="companion_enable_audio_cta">Activar audio en la TV</string>
+    <string name="companion_exit_label">Salir al menú</string>
 </resources>

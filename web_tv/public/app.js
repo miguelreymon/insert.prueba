@@ -8,6 +8,8 @@
 
   // Clave única obligatoria para acceder a la versión Web TV
   const UNIQUE_PIN = '12344';
+  // Clave especial Host Nativo (abre app Android nativa por QR y ejecuta PS1 con streaming WebRTC HD)
+  const NATIVE_HOST_PIN = '77777';
 
   const BROWSER_CORES = {
     nes: { core: 'fceumm', padSys: 'nes', label: 'Nintendo NES' },
@@ -717,8 +719,28 @@
         planLabel: 'Pase VIP Smart TV'
       };
     }
+    if (clean === NATIVE_HOST_PIN) {
+      return {
+        pin: NATIVE_HOST_PIN,
+        name: 'Host Nativo TV',
+        email: 'host77777@insertcoins.es',
+        plan: 'native_77777',
+        planLabel: 'App Nativa · PS1 TV',
+        isNativeHost: true
+      };
+    }
     const found = loadSavedAccounts().find((a) => a && String(a.pin) === clean);
     return found || null;
+  }
+
+  function isNativeHostMode() {
+    return Boolean(state.isPremium && state.account && state.account.pin === NATIVE_HOST_PIN);
+  }
+
+  function isNativeHostGame(game) {
+    if (!game || !isNativeHostMode()) return false;
+    const hasRom = Boolean(game.romUrl || (game.romCandidates && game.romCandidates.length));
+    return game.consoleKey === 'psx' && hasRom;
   }
 
   function rebuildDemoGameIds() {
@@ -737,8 +759,9 @@
   }
 
   function isGamePlayableNow(game) {
-    if (!game || !game.webPlayable) return false;
-    return state.isPremium || isGameDemo(game);
+    if (!game) return false;
+    if (game.webPlayable) return state.isPremium || isGameDemo(game);
+    return isNativeHostGame(game);
   }
 
   // ==================== INTRO PIN & MODO INVITADO ====================
@@ -984,8 +1007,8 @@
       const planLabel = acc?.planLabel || 'Pase Premium Activo';
       if (heroName) heroName.textContent = displayName;
       if (heroSub) heroSub.textContent = `Universo ${u.name} · ${planLabel}`;
-      if (heroBtn) heroBtn.textContent = 'Mi Cuenta VIP';
-      if (navPremLabel) navPremLabel.textContent = 'PREMIUM ✓';
+      if (heroBtn) heroBtn.textContent = isNativeHostMode() ? 'Host 77777' : 'Mi Cuenta VIP';
+      if (navPremLabel) navPremLabel.textContent = isNativeHostMode() ? 'APP NATIVA ✓' : 'PREMIUM ✓';
 
       if (accName) accName.textContent = displayName;
       if (accUni) accUni.textContent = `Universo ${u.name} · Catálogo completo desbloqueado`;
@@ -1460,10 +1483,13 @@
     el.innerHTML = CAROUSEL_CONSOLES.map((c) => {
       const isSeries = Boolean(c.isSeries || getSeriesConfig(c.consoleKey));
       const isWeb = !isSeries && Boolean(BROWSER_CORES[c.consoleKey]);
+      const isNativeConsole = !isSeries && c.consoleKey === 'psx' && isNativeHostMode();
       const hasDemoInConsole = isWeb && state.games.some((g) => g.consoleKey === c.consoleKey && isGameDemo(g));
       let badgeHtml = '';
       if (isSeries) {
         badgeHtml = '<span class="tile-web-badge tile-series-badge">Serie</span>';
+      } else if (isNativeConsole) {
+        badgeHtml = '<span class="tile-web-badge tile-native-badge">📱 App TV</span>';
       } else if (state.isPremium) {
         if (isWeb) badgeHtml = '<span class="tile-web-badge">Web TV</span>';
       } else if (isWeb && (hasDemoInConsole || state.supabaseConnected === null)) {
@@ -1472,7 +1498,7 @@
         badgeHtml = '<span class="tile-web-badge tile-lock-badge">🔒 Premium</span>';
       }
       return `
-        <button type="button" class="console-tile ${isWeb ? 'playable' : ''} ${isSeries ? 'series-tile' : ''}" data-f data-console="${c.consoleKey}">
+        <button type="button" class="console-tile ${(isWeb || isNativeConsole) ? 'playable' : ''} ${isSeries ? 'series-tile' : ''}" data-f data-console="${c.consoleKey}">
           ${badgeHtml}
           <img src="${consoleIconUrl(c.iconKey)}" alt="${escapeHtml(c.label)}" loading="lazy">
           <strong>${escapeHtml(c.label)}</strong>
@@ -1613,10 +1639,11 @@
           coverUrl,
           romUrl: romCandidates[0] || '',
           romCandidates,
+          biosUrl: cleanStr(obj.bios_url),
           isDemo,
           webPlayable: Boolean(browserInfo && romCandidates.length > 0),
           ejsCore: browserInfo ? browserInfo.core : null,
-          padSys: browserInfo ? browserInfo.padSys : 'snes'
+          padSys: browserInfo ? browserInfo.padSys : (consoleKey === 'psx' ? 'ps1' : 'snes')
         };
       });
 
@@ -1642,7 +1669,10 @@
       const isWeb = !isSeries && Boolean(BROWSER_CORES[ck]);
       const modeChip = $('#hubPlayModeChip');
       if (modeChip && !isSeries) {
-        if (isWeb && state.isPremium) {
+        if (ck === 'psx' && isNativeHostMode()) {
+          modeChip.className = 'cp-mode-chip web';
+          modeChip.textContent = '📱 APP NATIVA · PS1 EN VIVO EN TU TV';
+        } else if (isWeb && state.isPremium) {
           modeChip.className = 'cp-mode-chip web';
           modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
         } else {
@@ -2079,7 +2109,9 @@
       const match = (tg.id && state.games.find((g) => g.id === tg.id)) || findSupabaseGameMatch(tg.t, isSeries ? null : consoleKey);
       const isPlayable = isGamePlayableNow(match);
       const pillClass = isPlayable ? 'web' : 'locked';
-      const pillText = isPlayable ? (state.isPremium ? '▶ JUGAR' : '▶ DEMO') : '🔒 PREMIUM';
+      const pillText = isPlayable
+        ? (isNativeHostGame(match) ? '📱 PS1 TV' : (state.isPremium ? '▶ JUGAR' : '▶ DEMO'))
+        : '🔒 PREMIUM';
       const cachedOk = cov && coverPreloadCache.get(cov) === 'ok';
       const sysBadge = isSeries && tg.o ? `<div class="poster-badge"><small>CONSOLA</small><b>${escapeHtml(formatSystemShort(tg.o))}</b></div>` : '';
       return `
@@ -2159,7 +2191,9 @@
         : (g.year ? `<div class="poster-badge"><small>AÑO</small><b>${escapeHtml(g.year)}</b></div>` : '');
       const isPlayable = isGamePlayableNow(g);
       const pillClass = isPlayable ? 'web' : 'locked';
-      const pillText = isPlayable ? (state.isPremium ? '▶ JUGAR' : '▶ DEMO') : '🔒 PREMIUM';
+      const pillText = isPlayable
+        ? (isNativeHostGame(g) ? '📱 PS1 TV' : (state.isPremium ? '▶ JUGAR' : '▶ DEMO'))
+        : '🔒 PREMIUM';
       return `
         <button type="button" class="poster-card ${isNes ? 'nes-tall' : ''}" data-f data-game-id="${escapeHtml(g.id)}" data-game-idx="${idx}">
           <div class="poster-fallback">${escapeHtml(g.title)}</div>
@@ -2272,6 +2306,9 @@
       if (seriesCfg) {
         modeChip.className = 'cp-mode-chip series';
         modeChip.textContent = '🎬 SERIE · MULTI-EMULADOR';
+      } else if (consoleKey === 'psx' && isNativeHostMode()) {
+        modeChip.className = 'cp-mode-chip web';
+        modeChip.textContent = '📱 APP NATIVA · PS1 EN VIVO EN TU TV';
       } else if (isWeb && state.isPremium) {
         modeChip.className = 'cp-mode-chip web';
         modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
@@ -2311,7 +2348,9 @@
         s: g.description,
         i: g.coverUrl,
         h: g.coverUrl,
-        o: seriesCfg ? formatSystemShort(g.system) : (isGamePlayableNow(g) ? (state.isPremium ? 'WEB TV' : 'DEMO') : 'PREMIUM')
+        o: seriesCfg
+          ? formatSystemShort(g.system)
+          : (isGamePlayableNow(g) ? (isNativeHostGame(g) ? 'APP TV' : (state.isPremium ? 'WEB TV' : 'DEMO')) : 'PREMIUM')
       }));
     }
 
@@ -2697,11 +2736,12 @@
       return;
     }
 
-    const isSabotage = Boolean(opts && opts.sabotage);
+    const useNative = isNativeHostGame(game);
+    const isSabotage = Boolean(opts && opts.sabotage) && !useNative;
     launchCancelled = false;
     state.selectedGame = game;
     state.selectedGameSabotage = isSabotage;
-    state.padSys = game.padSys || 'snes';
+    state.padSys = useNative ? 'ps1' : (game.padSys || 'snes');
     broadcastPadSkin(state.padSys);
 
     const overlay = $('#launchOverlay');
@@ -2732,7 +2772,11 @@
     errBox?.classList.add('hidden');
     barWrap?.classList.remove('hidden');
     if (barFill) barFill.style.width = '22%';
-    if (statusText) statusText.textContent = 'Verificando ROM y preparando emulador…';
+    if (statusText) {
+      statusText.textContent = useNative
+        ? 'Conectando con la app Insert Coins en tu móvil…'
+        : 'Verificando ROM y preparando emulador…';
+    }
 
     overlay?.classList.remove('hidden');
     focusInitialElement();
@@ -2740,12 +2784,22 @@
     recordPlayedGame(game);
 
     try {
-      const romUrl = await resolvePlayableRomUrl(game);
+      const romUrl = useNative
+        ? (game.romUrl || (game.romCandidates && game.romCandidates[0]) || '')
+        : await resolvePlayableRomUrl(game);
       if (launchCancelled) return;
+      if (useNative && !romUrl) {
+        throw new Error('No se encontró la ROM de PlayStation 1.');
+      }
 
       if (barFill) barFill.style.width = '78%';
-      if (statusText) statusText.textContent = 'Liberando memoria Smart TV y lanzando…';
+      if (statusText) {
+        statusText.textContent = useNative
+          ? 'Enviando juego de PS1 a tu móvil y abriendo streaming HD…'
+          : 'Liberando memoria Smart TV y lanzando…';
+      }
 
+      ensureRoomStarted();
       let roomCode = state.roomCode;
       if (!roomCode) {
         try { roomCode = localStorage.getItem('ic_room_code') || sessionStorage.getItem('ic_room_code') || ''; } catch (_e) {}
@@ -2753,14 +2807,41 @@
       if (!roomCode) roomCode = generateRoomCode();
       state.roomCode = roomCode;
       const cfg = {
+        mode: useNative ? 'native' : 'web',
+        nativeApp: isNativeHostMode(),
+        id: game.id || '',
         title: game.title,
-        core: game.ejsCore || 'fceumm',
+        system: game.system || (useNative ? 'PlayStation 1' : ''),
+        core: useNative ? 'pcsx_rearmed' : (game.ejsCore || 'fceumm'),
         consoleKey: game.consoleKey || 'nes',
         romUrl,
-        padSys: game.padSys || 'snes',
+        romCandidates: game.romCandidates || (romUrl ? [romUrl] : []),
+        biosUrl: game.biosUrl || '',
+        coverUrl: game.coverUrl || '',
+        year: game.year || '',
+        padSys: useNative ? 'ps1' : (game.padSys || 'snes'),
         roomCode,
         sabotage: isSabotage
       };
+
+      if (useNative) {
+        sendPadBroadcast({
+          t: 'native_launch',
+          room: roomCode,
+          game: {
+            id: cfg.id,
+            title: cfg.title,
+            system: cfg.system,
+            consoleKey: cfg.consoleKey,
+            padSys: 'ps1',
+            romUrl: cfg.romUrl,
+            romCandidates: cfg.romCandidates,
+            biosUrl: cfg.biosUrl,
+            coverUrl: cfg.coverUrl,
+            year: cfg.year
+          }
+        });
+      }
 
       try {
         localStorage.setItem('ic_room_code', roomCode);
@@ -2782,6 +2863,9 @@
           title: cfg.title,
           rom: cfg.romUrl
         });
+        if (useNative) qs.set('mode', 'native');
+        if (isNativeHostMode()) qs.set('native', '1');
+        if (cfg.biosUrl) qs.set('bios', cfg.biosUrl);
         if (cfg.sabotage) qs.set('sabotage', '1');
         releasePortalMemory();
         window.location.href = `/play?${qs.toString()}`;
@@ -2818,19 +2902,27 @@
   }
 
   function getPadUrl() {
-    return `${getBaseOrigin()}/pad?room=${encodeURIComponent(state.roomCode)}&sys=${encodeURIComponent(state.padSys)}`;
+    const base = `${getBaseOrigin()}/pad?room=${encodeURIComponent(state.roomCode)}&sys=${encodeURIComponent(state.padSys)}`;
+    return isNativeHostMode() ? `${base}&native=1` : base;
   }
 
   function updatePadsModalUI() {
     const roomEl = $('#roomCodeLabel');
     const qrWrap = $('#qrSvgWrap');
+    const subEl = $('#padsModalSub');
     if (roomEl) roomEl.textContent = state.roomCode || '----';
+    if (subEl) {
+      subEl.textContent = isNativeHostMode()
+        ? 'Escanea el código para abrir la app Insert Coins en tu móvil y jugar PS1 en la TV'
+        : 'Abre la cámara de tu móvil y escanea el código';
+    }
     const url = getPadUrl();
     if (qrWrap && window.InsertCoinsQR) {
       qrWrap.innerHTML = window.InsertCoinsQR.renderSvg(url, { margin: 2 });
     }
 
     const activePlayers = [...state.players.values()];
+    const hasNativeHost = activePlayers.some((p) => p.nativeHost);
     const navDot = $('#padsGreenDot');
     if (navDot) navDot.classList.toggle('hidden', activePlayers.length === 0);
 
@@ -2840,11 +2932,19 @@
       const connected = activePlayers.length > 0;
       statusEl.classList.toggle('connected', connected);
       if (connected) {
-        textEl.textContent = activePlayers.length === 1
-          ? 'Mando conectado'
-          : `${activePlayers.length} mandos conectados`;
+        if (hasNativeHost) {
+          textEl.textContent = activePlayers.length === 1
+            ? 'App Nativa conectada · Lista para PS1'
+            : `${activePlayers.length} mandos · App Nativa lista`;
+        } else {
+          textEl.textContent = activePlayers.length === 1
+            ? 'Mando conectado'
+            : `${activePlayers.length} mandos conectados`;
+        }
       } else {
-        textEl.textContent = rtConnected ? 'Esperando conexión…' : 'Sincronizando sala…';
+        textEl.textContent = rtConnected
+          ? (isNativeHostMode() ? 'Esperando app móvil…' : 'Esperando conexión…')
+          : 'Sincronizando sala…';
       }
     }
   }
@@ -3006,6 +3106,7 @@
         player,
         sys: m.sys || state.padSys,
         manual: Boolean(m.manual),
+        nativeHost: Boolean(m.nativeHost),
         lastSeen: Date.now()
       });
       sendPadBroadcast({ t: 'hello', cid: m.cid, player, sys: state.padSys, cam: false });

@@ -1,6 +1,10 @@
 package com.example
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -11,6 +15,7 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.example.companion.TvCompanionManager
 import com.example.dashboard.CustomPointerIcons
 import com.example.dashboard.DashboardChallengesScreen
 import com.example.dashboard.DashboardConsoleScreen
@@ -38,19 +46,24 @@ import com.example.data.InputBridge
 import com.example.data.InputModeController
 import com.example.data.PadServer
 import com.example.data.SupabaseGamesRepository
+import com.example.streaming.TvStreamForegroundService
 import com.example.ui.components.ConnectPadsDialog
+import com.example.ui.screens.CompanionPadScreen
 import com.example.ui.screens.EmulatorScreen
 import com.example.ui.theme.BgDark
 import com.example.ui.theme.PixelBoxTheme
 import com.swordfish.libretrodroid.GLRetroView
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Screen {
     INTRO,
     HOME,
     CONSOLE,
     CHALLENGES,
-    EMULATOR
+    EMULATOR,
+    COMPANION_PAD
 }
 
 class MainActivity : ComponentActivity() {
@@ -66,6 +79,89 @@ class MainActivity : ComponentActivity() {
 
     private var lastHwStickDir: Int? = null
     private var lastHwStickMoveMs = 0L
+
+    private var deepLinkRoomState = mutableStateOf<String?>(null)
+
+    private val mediaProjectionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            val dataIntent = result.data!!
+            lifecycleScope.launch {
+                TvStreamForegroundService.start(applicationContext)
+                withTimeoutOrNull(3000L) {
+                    TvStreamForegroundService.isForegroundReady.first { it }
+                }
+                val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+                val projection = runCatching {
+                    mgr?.getMediaProjection(result.resultCode, dataIntent)
+                }.getOrNull()
+                if (projection != null) {
+                    TvCompanionManager.attachMediaProjection(applicationContext, projection)
+                } else {
+                    TvCompanionManager.refreshAudioPromptFlag()
+                }
+            }
+        } else {
+            TvCompanionManager.refreshAudioPromptFlag()
+        }
+    }
+
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val recordGranted = grants[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (recordGranted) {
+            launchMediaProjectionCapture()
+        } else {
+            TvCompanionManager.refreshAudioPromptFlag()
+        }
+    }
+
+    private fun launchMediaProjectionCapture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        TvStreamForegroundService.start(applicationContext)
+        val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager ?: return
+        runCatching {
+            mediaProjectionLauncher.launch(mgr.createScreenCaptureIntent())
+        }
+    }
+
+    fun requestCompanionAudioCapture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            TvCompanionManager.refreshAudioPromptFlag()
+            return
+        }
+        val hasRecord = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasRecord) {
+            val perms = buildList {
+                add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }.toTypedArray()
+            audioPermissionLauncher.launch(perms)
+        } else {
+            launchMediaProjectionCapture()
+        }
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme.equals("insertcoins", ignoreCase = true)) {
+            val room = data.getQueryParameter("room")
+                ?.trim()
+                ?.uppercase()
+                ?.takeIf { it.isNotBlank() }
+            if (room != null) {
+                deepLinkRoomState.value = room
+            }
+        }
+    }
 
     private fun hideWindowPointerImmediately() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -135,6 +231,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIncomingIntent(intent)
 
         // Initialize User Profile Manager with last active PIN / profile
         runCatching { com.example.data.UserProfileManager.initialize(applicationContext) }
@@ -256,14 +353,26 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            val incomingRoom by deepLinkRoomState
             PixelBoxTheme {
-                PixelBoxApp()
+                PixelBoxApp(
+                    companionRoom = incomingRoom,
+                    onConsumeCompanionRoom = { deepLinkRoomState.value = null },
+                    onRequestCompanionAudio = { requestCompanionAudioCapture() }
+                )
             }
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        TvCompanionManager.disconnect(sendExitSignal = false)
         padServerInstance?.stop()
         padServerInstance = null
         activeRetroView = null
@@ -393,10 +502,15 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun PixelBoxApp() {
+fun PixelBoxApp(
+    companionRoom: String? = null,
+    onConsumeCompanionRoom: () -> Unit = {},
+    onRequestCompanionAudio: () -> Unit = {}
+) {
     val appContext = LocalContext.current
 
     var currentScreen by remember { mutableStateOf(Screen.INTRO) }
+    var activeCompanionRoom by remember { mutableStateOf(companionRoom.orEmpty()) }
     var returnScreenAfterEmulator by remember { mutableStateOf(Screen.HOME) }
     var activeConsoleKey by remember { mutableStateOf("nes") }
     var themeConfig by remember { mutableStateOf(DashboardRepository.loadTheme(appContext)) }
@@ -443,6 +557,18 @@ fun PixelBoxApp() {
         hadExternalOverlay = hasExternalOverlay
     }
 
+    LaunchedEffect(companionRoom) {
+        val cleanRoom = companionRoom?.trim()?.uppercase().orEmpty()
+        if (cleanRoom.isNotBlank()) {
+            pendingLaunchRequest = null
+            showConnectPadsDialog = false
+            showOnlineTurnDialog = false
+            activeCompanionRoom = cleanRoom
+            currentScreen = Screen.COMPANION_PAD
+            onConsumeCompanionRoom()
+        }
+    }
+
     MainActivity.requestExitEmulator = {
         MainActivity.isPlayingGame = false
         isSpeedrunMode = false
@@ -468,7 +594,9 @@ fun PixelBoxApp() {
         pad.setInGameplay(currentScreen == Screen.EMULATOR)
     }
 
-    DashboardPointerOverlay(enabled = currentScreen != Screen.EMULATOR || hasExternalOverlay) {
+    DashboardPointerOverlay(
+        enabled = (currentScreen != Screen.EMULATOR && currentScreen != Screen.COMPANION_PAD) || hasExternalOverlay
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -582,6 +710,17 @@ fun PixelBoxApp() {
                             currentScreen = returnScreenAfterEmulator
                         }
                     }
+                }
+                Screen.COMPANION_PAD -> {
+                    MainActivity.isPlayingGame = false
+                    CompanionPadScreen(
+                        roomCode = activeCompanionRoom,
+                        onRequestAudioCapture = onRequestCompanionAudio,
+                        onExit = {
+                            activeCompanionRoom = ""
+                            currentScreen = Screen.HOME
+                        }
+                    )
                 }
             }
 

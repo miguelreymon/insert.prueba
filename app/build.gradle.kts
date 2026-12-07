@@ -176,6 +176,7 @@ dependencies {
   implementation(libs.ktor.server.cio)
   implementation(libs.ktor.server.websockets)
   implementation(libs.zxing.core)
+  implementation(libs.stream.webrtc.android)
   implementation("com.github.Swordfish90:LibretroDroid:0.13.1")
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)

@@ -547,6 +547,7 @@
 
   <main class="stage-wrap">
     <div id="game"></div>
+    <video id="nativeVideo" playsinline autoplay style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2"></video>
     <div id="camOverlay" class="cam-layer" aria-hidden="true">
       <div id="camColLeft" class="cam-col"></div>
       <div id="camColRight" class="cam-col"></div>
@@ -670,10 +671,18 @@
       var stored = null;
       try { stored = JSON.parse(sessionStorage.getItem('ic_play_cfg') || 'null'); } catch (_e) {}
       return {
+        mode: (qs.get('mode') || (stored && stored.mode) || '').toLowerCase(),
+        nativeApp: qs.get('native') === '1' || Boolean(stored && stored.nativeApp),
+        id: (stored && stored.id) || '',
         title: qs.get('title') || (stored && stored.title) || 'Insert Coins',
+        system: (stored && stored.system) || '',
         core: qs.get('core') || (stored && stored.core) || 'fceumm',
         consoleKey: (qs.get('ck') || (stored && stored.consoleKey) || '').toLowerCase(),
         romUrl: qs.get('rom') || (stored && stored.romUrl) || '',
+        romCandidates: (stored && Array.isArray(stored.romCandidates)) ? stored.romCandidates : [],
+        biosUrl: qs.get('bios') || (stored && stored.biosUrl) || '',
+        coverUrl: (stored && stored.coverUrl) || '',
+        year: (stored && stored.year) || '',
         padSys: qs.get('sys') || (stored && stored.padSys) || 'snes',
         roomCode: (qs.get('room') || (stored && stored.roomCode) || 'PLAY01').toUpperCase(),
         engine: (qs.get('engine') || '').toLowerCase(),
@@ -685,14 +694,29 @@
     document.getElementById('gameTitle').textContent = cfg.title;
     document.getElementById('roomBadge').textContent = 'SALA: ' + cfg.roomCode;
 
+    var nativeBridge = {
+      send: function () {},
+      getHostCid: function () { return ''; },
+      onStatus: null,
+      onRtcOffer: null,
+      onRtcIce: null,
+      onHostConnected: null,
+      onExit: null
+    };
+
     function goBack() {
+      try {
+        if (nativeBridge && nativeBridge.send && activeEngine === 'native') {
+          nativeBridge.send({ t: 'native_stop', room: cfg.roomCode });
+        }
+      } catch (_e) {}
       location.href = '/';
     }
 
     document.getElementById('exitBtn').onclick = goBack;
     document.getElementById('liteBackBtn').onclick = goBack;
 
-    var padUrl = location.origin + '/pad?room=' + encodeURIComponent(cfg.roomCode) + '&sys=' + encodeURIComponent(cfg.padSys);
+    var padUrl = location.origin + '/pad?room=' + encodeURIComponent(cfg.roomCode) + '&sys=' + encodeURIComponent(cfg.padSys) + (cfg.nativeApp || cfg.mode === 'native' ? '&native=1' : '');
     document.getElementById('qrSub').textContent = 'Escanea el QR con tu móvil (Sala ' + cfg.roomCode + ')';
     document.getElementById('qrUrlInput').value = padUrl;
     document.getElementById('qrBtn').onclick = function () {
@@ -706,13 +730,16 @@
       document.getElementById('qrSvg').innerHTML = '';
     };
 
-    // Detect engine mode: ultra-light TV engine for NES, SNES, GB/GBC & Arcade by default
+    // Detect engine mode: Native Android streaming (77777 PS1) or ultra-light TV engines
+    var isNative = (cfg.mode === 'native' || cfg.consoleKey === 'psx');
     var isNes = (cfg.core === 'fceumm' || cfg.consoleKey === 'nes');
     var isSnes = (cfg.core === 'snes9x' || cfg.consoleKey === 'snes');
     var isGb = (cfg.core === 'gambatte' || cfg.consoleKey === 'gbc' || cfg.consoleKey === 'gb');
     var isArcade = (cfg.core === 'fbneo' || cfg.consoleKey === 'arcade');
     var activeEngine = 'ejs';
-    if (cfg.engine !== 'ejs') {
+    if (isNative) {
+      activeEngine = 'native';
+    } else if (cfg.engine !== 'ejs') {
       if (isNes) activeEngine = 'jsnes';
       else if (isSnes) activeEngine = 'snes9x';
       else if (isGb) activeEngine = 'wasmboy';
@@ -720,7 +747,7 @@
     }
 
     var engineBtn = document.getElementById('engineBtn');
-    if (isNes || isSnes || isGb || isArcade) {
+    if (!isNative && (isNes || isSnes || isGb || isArcade)) {
       engineBtn.style.display = 'inline-block';
       if (activeEngine === 'ejs') {
         engineBtn.textContent = '⚡ Modo TV Ligero';
@@ -746,6 +773,11 @@
 
     function syncSoundBtn() {
       soundBtn.textContent = soundMuted ? '🔇' : '🔊';
+      var nv = document.getElementById('nativeVideo');
+      if (nv && activeEngine === 'native') {
+        nv.muted = soundMuted;
+        nv.volume = soundMuted ? 0 : 1;
+      }
     }
     soundBtn.onclick = function () {
       soundMuted = !soundMuted;
@@ -855,6 +887,13 @@
         if (!p || p.source !== 'rt' || !rtConnected) return;
         sendRt({ t: 'hello', cid: p.cid, player: p.player, sys: cfg.padSys, cam: false, wheel: wheelHint });
       }
+
+      var nativeHostCid = '';
+      nativeBridge.send = function (payload) {
+        if (rtConnected) sendRt(payload);
+        sendLocal(payload);
+      };
+      nativeBridge.getHostCid = function () { return nativeHostCid; };
 
       var camStreams = new Map(); // cid -> { cid, playerNum, imgDataUrl, isTempAvatar, lastFrameAt, dirty, memeUrl, memeTimer }
       var camDomMap = new Map();  // cid -> { rootEl, imgEl, badgeEl, memeEl, memeImgEl, lastMemeSrc, pClass }
@@ -1172,18 +1211,37 @@
             if (source === 'rt') sendRt({ t: 'bye', cid: m.cid });
             return;
           }
-          var entry = { cid: m.cid, player: pl, source: source, lastSeen: now, lastInputAt: ex ? (ex.lastInputAt || 0) : 0 };
+          var entry = { cid: m.cid, player: pl, source: source, nativeHost: !!m.nativeHost, lastSeen: now, lastInputAt: ex ? (ex.lastInputAt || 0) : 0 };
           players.set(m.cid, entry);
+          if (m.nativeHost) {
+            nativeHostCid = m.cid;
+            if (nativeBridge.onHostConnected) nativeBridge.onHostConnected(m.cid);
+          }
           sendHello(entry);
           updatePadStatusUI();
+        } else if (m.t === 'native_status') {
+          if (m.cid) nativeHostCid = m.cid;
+          if (nativeBridge.onStatus) nativeBridge.onStatus(m);
+        } else if (m.t === 'rtc_offer') {
+          if (m.cid) nativeHostCid = m.cid;
+          if (nativeBridge.onRtcOffer) nativeBridge.onRtcOffer(m);
+        } else if (m.t === 'rtc_ice') {
+          if (nativeBridge.onRtcIce) nativeBridge.onRtcIce(m);
+        } else if (m.t === 'native_exit') {
+          if (nativeBridge.onExit) nativeBridge.onExit(m);
         } else if (m.t === 'ping' && m.cid) {
           var wasKnown = players.has(m.cid);
           var pingPl = ensurePadRegistered(m.cid, m.sys, m.manual, source);
+          if (m.nativeHost) {
+            nativeHostCid = m.cid;
+            if (nativeBridge.onHostConnected) nativeBridge.onHostConnected(m.cid);
+          }
           if (wasKnown && pingPl && m.sys && m.sys !== cfg.padSys && !m.manual) {
             sendHello(players.get(m.cid));
           }
         } else if (m.t === 'leave' && m.cid) {
           players.delete(m.cid);
+          if (nativeHostCid === m.cid) nativeHostCid = '';
           axisDirState.delete(m.cid);
           removePadCamera(m.cid);
           pruneStalePlayers();
@@ -4252,8 +4310,241 @@
       requestAnimationFrame(tickFx);
     })();
 
+    // ==================== NATIVE ANDROID HOST (PS1 WEBRTC HD STREAM) ====================
+    function startNativeReceiver() {
+      var launchId = 'nl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      var ackedLaunch = false;
+      var pc = null;
+      var pendingIce = [];
+      var remoteDescSet = false;
+      var remoteStream = new MediaStream();
+      var videoEl = document.getElementById('nativeVideo');
+      var fallbackBtn = document.getElementById('liteFallbackBtn');
+      if (fallbackBtn) {
+        fallbackBtn.textContent = '📱 Ver QR App Móvil';
+        fallbackBtn.onclick = function () {
+          document.getElementById('qrBtn').click();
+        };
+      }
+
+      document.getElementById('game').style.display = 'none';
+      if (videoEl) {
+        videoEl.style.display = 'block';
+        videoEl.muted = soundMuted;
+        videoEl.volume = soundMuted ? 0 : 1;
+      }
+
+      setLiteStatus(
+        'Esperando app Insert Coins…',
+        'Abre el código QR en tu móvil (Sala ' + cfg.roomCode + ') para arrancar ' + cfg.title + ' en tu teléfono.',
+        true
+      );
+
+      function buildLaunchPayload() {
+        return {
+          t: 'native_launch',
+          launchId: launchId,
+          room: cfg.roomCode,
+          game: {
+            id: cfg.id || '',
+            title: cfg.title,
+            system: cfg.system || 'PlayStation 1',
+            consoleKey: cfg.consoleKey || 'psx',
+            padSys: 'ps1',
+            romUrl: cfg.romUrl,
+            romCandidates: (cfg.romCandidates && cfg.romCandidates.length) ? cfg.romCandidates : (cfg.romUrl ? [cfg.romUrl] : []),
+            biosUrl: cfg.biosUrl || '',
+            coverUrl: cfg.coverUrl || '',
+            year: cfg.year || ''
+          }
+        };
+      }
+
+      function dispatchLaunch() {
+        if (ackedLaunch) return;
+        nativeBridge.send(buildLaunchPayload());
+      }
+
+      function tryPlayVideo() {
+        if (!videoEl) return;
+        videoEl.muted = soundMuted;
+        videoEl.volume = soundMuted ? 0 : 1;
+        var p = videoEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            // Browser blocked unmuted autoplay: start muted and show unlock prompt
+            videoEl.muted = true;
+            videoEl.play().catch(function () {});
+            if (!soundMuted) soundHint.classList.add('show');
+          });
+        }
+      }
+
+      inputSink = {
+        onButton: function () {},
+        unlockAudio: function () {
+          if (!videoEl) return;
+          if (!soundMuted) {
+            videoEl.muted = false;
+            videoEl.volume = 1;
+          }
+          soundHint.classList.remove('show');
+          videoEl.play().catch(function () {});
+        }
+      };
+
+      function closePeer() {
+        remoteDescSet = false;
+        pendingIce = [];
+        if (pc) {
+          try { pc.onicecandidate = null; pc.ontrack = null; pc.onconnectionstatechange = null; pc.close(); } catch (_e) {}
+          pc = null;
+        }
+      }
+
+      function ensurePeer() {
+        if (pc) return pc;
+        pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ],
+          bundlePolicy: 'max-bundle',
+          rtcpMuxPolicy: 'require'
+        });
+
+        pc.onicecandidate = function (ev) {
+          if (!ev.candidate) return;
+          nativeBridge.send({
+            t: 'rtc_ice',
+            room: cfg.roomCode,
+            cid: nativeBridge.getHostCid() || undefined,
+            candidate: {
+              candidate: ev.candidate.candidate,
+              sdpMid: ev.candidate.sdpMid,
+              sdpMLineIndex: ev.candidate.sdpMLineIndex
+            }
+          });
+        };
+
+        pc.ontrack = function (ev) {
+          var tracks = (ev.streams && ev.streams[0]) ? ev.streams[0].getTracks() : [ev.track];
+          tracks.forEach(function (tr) {
+            if (!remoteStream.getTracks().some(function (t) { return t.id === tr.id; })) {
+              remoteStream.addTrack(tr);
+            }
+          });
+          if (videoEl) {
+            if (videoEl.srcObject !== remoteStream) videoEl.srcObject = remoteStream;
+            tryPlayVideo();
+          }
+          try {
+            if (pc && typeof pc.getReceivers === 'function') {
+              pc.getReceivers().forEach(function (r) {
+                if ('playoutDelayHint' in r) r.playoutDelayHint = 0.02;
+              });
+            }
+          } catch (_e) {}
+          hideLiteStatus();
+          var qr = document.getElementById('qrOverlay');
+          if (qr) qr.style.display = 'none';
+        };
+
+        pc.onconnectionstatechange = function () {
+          if (!pc) return;
+          if (pc.connectionState === 'connected') {
+            hideLiteStatus();
+          } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+            setLiteStatus('Reconectando vídeo HD…', 'Esperando respuesta de tu móvil en sala ' + cfg.roomCode + '…', false);
+          }
+        };
+        return pc;
+      }
+
+      nativeBridge.onHostConnected = function () {
+        if (!ackedLaunch) {
+          setLiteStatus('Móvil conectado · Enviando juego…', 'Descargando e iniciando ' + cfg.title + ' en tu teléfono…', false);
+          dispatchLaunch();
+        }
+      };
+
+      nativeBridge.onStatus = function (m) {
+        if (!m) return;
+        if (m.launchId === launchId || m.state === 'loading' || m.state === 'booting' || m.state === 'streaming') {
+          ackedLaunch = true;
+        }
+        var pct = (typeof m.progress === 'number' && m.progress >= 0) ? (' (' + Math.round(m.progress) + '%)') : '';
+        if (m.state === 'loading') {
+          setLiteStatus('Cargando en tu móvil' + pct, m.message || ('Descargando ' + cfg.title + '… Tu pantalla móvil ya es el mando PS1.'), false);
+        } else if (m.state === 'booting') {
+          setLiteStatus('Arrancando PlayStation 1…', m.message || 'Preparando vídeo HD 60fps y audio estéreo…', false);
+        } else if (m.state === 'streaming') {
+          hideLiteStatus();
+        } else if (m.state === 'error') {
+          setLiteStatus('Error en la app móvil', m.message || 'No se pudo cargar el juego en el teléfono.', true);
+        }
+      };
+
+      nativeBridge.onRtcOffer = async function (m) {
+        if (!m || !m.sdp) return;
+        try {
+          closePeer();
+          var peer = ensurePeer();
+          await peer.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+          remoteDescSet = true;
+          while (pendingIce.length > 0) {
+            var c = pendingIce.shift();
+            try { await peer.addIceCandidate(c); } catch (_e) {}
+          }
+          var answer = await peer.createAnswer();
+          await peer.setLocalDescription(answer);
+          nativeBridge.send({
+            t: 'rtc_answer',
+            room: cfg.roomCode,
+            cid: m.cid || nativeBridge.getHostCid() || undefined,
+            sdp: answer.sdp
+          });
+        } catch (err) {
+          console.warn('WebRTC offer handling error:', err);
+        }
+      };
+
+      nativeBridge.onRtcIce = async function (m) {
+        var cand = m && m.candidate;
+        if (!cand || !cand.candidate) return;
+        var init = {
+          candidate: cand.candidate,
+          sdpMid: cand.sdpMid != null ? cand.sdpMid : '0',
+          sdpMLineIndex: typeof cand.sdpMLineIndex === 'number' ? cand.sdpMLineIndex : 0
+        };
+        if (!pc || !remoteDescSet) {
+          pendingIce.push(init);
+          return;
+        }
+        try { await pc.addIceCandidate(init); } catch (_e) {}
+      };
+
+      nativeBridge.onExit = function () {
+        closePeer();
+        location.href = '/';
+      };
+
+      window.addEventListener('pagehide', function () {
+        try { nativeBridge.send({ t: 'native_stop', room: cfg.roomCode }); } catch (_e) {}
+        closePeer();
+      });
+
+      var resendTimer = setInterval(function () {
+        if (ackedLaunch) { clearInterval(resendTimer); return; }
+        dispatchLaunch();
+      }, 2200);
+      setTimeout(dispatchLaunch, 350);
+    }
+
     // ==================== BOOTSTRAP ====================
-    if (!cfg.romUrl) {
+    if (activeEngine === 'native') {
+      startNativeReceiver();
+    } else if (!cfg.romUrl) {
       document.getElementById('game').innerHTML = '<div class="err-box"><h3>No hay ROM seleccionada</h3><p>Vuelve al menú para elegir un juego.</p></div>';
     } else if (activeEngine === 'jsnes') {
       startJsnes().catch(function (err) {

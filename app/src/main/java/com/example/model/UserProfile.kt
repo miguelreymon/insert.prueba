@@ -52,5 +52,13 @@ val DEFAULT_PROFILES = mapOf(
         title = "Jugador Retro",
         level = 10,
         gamesPlayed = 6
+    ),
+    "77777" to UserProfile(
+        pin = "77777",
+        username = "Host Nativo TV",
+        avatarEmoji = "📱",
+        title = "PS1 Host · Streaming TV",
+        level = 88,
+        gamesPlayed = 45
     )
 )
