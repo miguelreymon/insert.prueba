@@ -499,18 +499,6 @@
   const savedUniverseName = localStorage.getItem('ic_universe');
   const initialUniverse = UNIVERSES.find((u) => u.name === savedUniverseName) || UNIVERSES[0];
 
-  const CURATED_DEMO_SLUGS = new Set([
-    'super-mario-bros-3',
-    'super-mario-bros',
-    'super-mario-world',
-    'super-mario-land',
-    'donkey-kong-country',
-    'sonic-the-hedgehog',
-    'sonic-the-hedgehog-2',
-    'metal-slug',
-    'metroid'
-  ]);
-
   const state = {
     authenticated: false,
     isPremium: false,
@@ -735,19 +723,9 @@
 
   function rebuildDemoGameIds() {
     const next = new Set();
-    const perConsoleCounts = new Map();
-
     for (const g of state.games) {
-      if (!g || !g.webPlayable) continue;
-      const slugKey = String(g.slug || g.id || '').toLowerCase();
-      const normTitle = normalizeMatchTitle(g.title);
-      const isCurated = CURATED_DEMO_SLUGS.has(slugKey) ||
-        CURATED_DEMO_SLUGS.has(normTitle.replace(/\s+/g, '-'));
-
-      const cnt = perConsoleCounts.get(g.consoleKey) || 0;
-      if (isCurated || cnt < 3) {
+      if (g && g.webPlayable && g.isDemo) {
         next.add(g.id);
-        if (!isCurated) perConsoleCounts.set(g.consoleKey, cnt + 1);
       }
     }
     state.demoGameIds = next;
@@ -755,10 +733,7 @@
 
   function isGameDemo(game) {
     if (!game || !game.webPlayable) return false;
-    if (state.demoGameIds.has(game.id)) return true;
-    const slugKey = String(game.slug || game.id || '').toLowerCase();
-    const normSlug = normalizeMatchTitle(game.title).replace(/\s+/g, '-');
-    return CURATED_DEMO_SLUGS.has(slugKey) || CURATED_DEMO_SLUGS.has(normSlug);
+    return Boolean(game.isDemo || state.demoGameIds.has(game.id));
   }
 
   function isGamePlayableNow(game) {
@@ -1264,7 +1239,7 @@
       const m = RETOS_MODES.find((mode) => mode.id === x.m) || RETOS_MODES[0];
       const acIdx = RETOS_ACTIVE.indexOf(x);
       const match = findSupabaseGameMatch(x.gt, x.c);
-      const isFreeDemo = state.isPremium || (x.c === 'nes' && /super mario bros\.?\s*3/i.test(x.gt)) || (match && isGamePlayableNow(match));
+      const isFreeDemo = state.isPremium || Boolean(match && isGamePlayableNow(match));
       const lockChip = state.isPremium
         ? ''
         : (isFreeDemo ? '<span class="rp-rk-demo">▶ DEMO</span>' : '<span class="rp-rk-lock">🔒 PREMIUM</span>');
@@ -1485,12 +1460,15 @@
     el.innerHTML = CAROUSEL_CONSOLES.map((c) => {
       const isSeries = Boolean(c.isSeries || getSeriesConfig(c.consoleKey));
       const isWeb = !isSeries && Boolean(BROWSER_CORES[c.consoleKey]);
+      const hasDemoInConsole = isWeb && state.games.some((g) => g.consoleKey === c.consoleKey && isGameDemo(g));
       let badgeHtml = '';
       if (isSeries) {
         badgeHtml = '<span class="tile-web-badge tile-series-badge">Serie</span>';
-      } else if (isWeb) {
-        badgeHtml = `<span class="tile-web-badge">${state.isPremium ? 'Web TV' : 'Demo'}</span>`;
-      } else if (!state.isPremium) {
+      } else if (state.isPremium) {
+        if (isWeb) badgeHtml = '<span class="tile-web-badge">Web TV</span>';
+      } else if (isWeb && (hasDemoInConsole || state.supabaseConnected === null)) {
+        badgeHtml = '<span class="tile-web-badge">Demo</span>';
+      } else {
         badgeHtml = '<span class="tile-web-badge tile-lock-badge">🔒 VIP</span>';
       }
       return `
@@ -1617,6 +1595,9 @@
           : (storageRomSize > 0 ? formatByteSize(storageRomSize) : 'Desconocido');
 
         const browserInfo = BROWSER_CORES[consoleKey] || null;
+        const rawDemo = obj.is_demo ?? obj.demo ?? obj.isDemo;
+        const isDemo = rawDemo === true || rawDemo === 1 || String(rawDemo || '').toLowerCase() === 'true' ||
+          (Array.isArray(obj.tags) && obj.tags.some((t) => String(t || '').trim().toLowerCase() === 'demo'));
         return {
           id,
           slug,
@@ -1632,6 +1613,7 @@
           coverUrl,
           romUrl: romCandidates[0] || '',
           romCandidates,
+          isDemo,
           webPlayable: Boolean(browserInfo && romCandidates.length > 0),
           ejsCore: browserInfo ? browserInfo.core : null,
           padSys: browserInfo ? browserInfo.padSys : 'snes'
@@ -1651,9 +1633,31 @@
       if (lblEl) lblEl.textContent = 'REINTENTAR';
     }
 
+    if (state.authenticated) {
+      renderCarousel();
+    }
     if (state.authenticated && state.activeView === 'console' && state.currentConsoleKey) {
-      renderConsoleGamesGrid(state.currentConsoleKey);
+      const ck = state.currentConsoleKey;
+      const isSeries = Boolean(getSeriesConfig(ck));
+      const isWeb = !isSeries && Boolean(BROWSER_CORES[ck]);
+      const modeChip = $('#hubPlayModeChip');
+      if (modeChip && !isSeries) {
+        if (isWeb && state.isPremium) {
+          modeChip.className = 'cp-mode-chip web';
+          modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
+        } else {
+          const hasDemos = getGamesForHub(ck).some((g) => isGamePlayableNow(g));
+          modeChip.className = `cp-mode-chip ${isWeb && hasDemos ? 'web' : 'apk'}`;
+          modeChip.textContent = isWeb
+            ? (hasDemos ? '▶ CON JUEGOS DEMO' : '🔒 SOLO PASE PREMIUM')
+            : '🔒 SOLO PASE PREMIUM';
+        }
+      }
+      renderTopFeatured();
+      renderTopLibrary(ck);
+      renderConsoleGamesGrid(ck);
     } else if (state.authenticated && state.activeView === 'challenges') {
+      drawRetosActiveList();
       const nGamesEl = $('#rpNGames');
       if (nGamesEl && state.games.length > 0) {
         nGamesEl.textContent = `${state.games.length.toLocaleString('es-ES')}+`;
@@ -2264,8 +2268,11 @@
         modeChip.className = 'cp-mode-chip web';
         modeChip.textContent = '✓ DESBLOQUEADO · WEB TV';
       } else {
-        modeChip.className = `cp-mode-chip ${isWeb ? 'web' : 'apk'}`;
-        modeChip.textContent = isWeb ? '▶ MODO DEMO GRATIS' : '🔒 SOLO PASE PREMIUM';
+        const hasDemos = getGamesForHub(consoleKey).some((g) => isGamePlayableNow(g));
+        modeChip.className = `cp-mode-chip ${isWeb && hasDemos ? 'web' : 'apk'}`;
+        modeChip.textContent = isWeb
+          ? (hasDemos ? '▶ CON JUEGOS DEMO' : '🔒 SOLO PASE PREMIUM')
+          : '🔒 SOLO PASE PREMIUM';
       }
     }
 
@@ -2296,7 +2303,7 @@
         s: g.description,
         i: g.coverUrl,
         h: g.coverUrl,
-        o: seriesCfg ? formatSystemShort(g.system) : (g.webPlayable ? 'DEMO' : '')
+        o: seriesCfg ? formatSystemShort(g.system) : (isGamePlayableNow(g) ? (state.isPremium ? 'WEB TV' : 'DEMO') : 'PREMIUM')
       }));
     }
 

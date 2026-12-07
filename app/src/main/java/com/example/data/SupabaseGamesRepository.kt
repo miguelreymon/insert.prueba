@@ -288,6 +288,8 @@ object SupabaseGamesRepository {
                                 append("Supabase")
                             }
 
+                            val isDemoFlag = obj.optBoolean("is_demo", obj.optBoolean("demo", false))
+
                             supabaseGames.add(
                                 GameInfo(
                                     id = id,
@@ -306,7 +308,8 @@ object SupabaseGamesRepository {
                                     biosUrl = biosUrl,
                                     storageRomSize = storageRomSize,
                                     language = language,
-                                    translationInfo = translationInfo
+                                    translationInfo = translationInfo,
+                                    isDemo = isDemoFlag
                                 )
                             )
                         }

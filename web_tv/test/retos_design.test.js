@@ -550,13 +550,13 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
     removeItem: (k) => map.delete(k)
   });
 
-  // 4 NES games so the 4th is locked in Guest mode while the 1st is a free Demo
+  // Only games with is_demo: true are playable in Guest mode; is_demo: false are 🔒 PREMIUM
   const mockGames = [
-    { id: 'super-mario-bros-3', slug: 'super-mario-bros-3', title: 'Super Mario Bros. 3', emulator: 'NES', year: '1988', rom_url: 'https://example.com/smb3.nes' },
-    { id: 'contra-nes', slug: 'contra-nes', title: 'Contra', emulator: 'NES', year: '1987', rom_url: 'https://example.com/contra.nes' },
-    { id: 'castlevania-nes', slug: 'castlevania-nes', title: 'Castlevania', emulator: 'NES', year: '1986', rom_url: 'https://example.com/cv.nes' },
-    { id: 'zelda-nes', slug: 'zelda-nes', title: 'The Legend of Zelda', emulator: 'NES', year: '1986', rom_url: 'https://example.com/zelda.nes' },
-    { id: 'ninja-gaiden', slug: 'ninja-gaiden', title: 'Ninja Gaiden', emulator: 'NES', year: '1988', rom_url: 'https://example.com/ng.nes' }
+    { id: 'super-mario-bros-3', slug: 'super-mario-bros-3', title: 'Super Mario Bros. 3', emulator: 'NES', year: '1988', rom_url: 'https://example.com/smb3.nes', is_demo: true },
+    { id: 'contra-nes', slug: 'contra-nes', title: 'Contra', emulator: 'NES', year: '1987', rom_url: 'https://example.com/contra.nes', is_demo: false },
+    { id: 'castlevania-nes', slug: 'castlevania-nes', title: 'Castlevania', emulator: 'NES', year: '1986', rom_url: 'https://example.com/cv.nes', is_demo: false },
+    { id: 'zelda-nes', slug: 'zelda-nes', title: 'The Legend of Zelda', emulator: 'NES', year: '1986', rom_url: 'https://example.com/zelda.nes', is_demo: false },
+    { id: 'ninja-gaiden', slug: 'ninja-gaiden', title: 'Ninja Gaiden', emulator: 'NES', year: '1988', rom_url: 'https://example.com/ng.nes', is_demo: false }
   ];
 
   let perfNow = 0;
@@ -629,15 +629,16 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
   assert.equal(document.querySelector('#checkoutQuickDemoBtn'), null);
   document.querySelector('#apkModalCloseBtn').click();
 
-  // 2. Open NES Hub -> first games are ▶ DEMO, 5th (Ninja Gaiden) is 🔒 PREMIUM
+  // 2. Open NES Hub -> only games with is_demo: true are ▶ DEMO; others (even 2nd game Contra) are 🔒 PREMIUM
   document.querySelector('#consoleCarousel .console-tile[data-console="nes"]').click();
   const cards = document.querySelectorAll('#hubGamesGrid .poster-card');
   assert.equal(cards.length, 5);
   assert.equal(cards[0].querySelector('.poster-mode-pill').textContent, '▶ DEMO');
+  assert.equal(cards[1].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
   assert.equal(cards[4].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
 
-  // Clicking locked game Ninja Gaiden in Guest mode opens QR Checkout modal (#apkModal) with real SVG QR
-  cards[4].click();
+  // Clicking non-demo game Contra (cards[1]) in Guest mode opens QR Checkout modal (#apkModal)
+  cards[1].click();
   assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
   assert.equal(document.querySelector('#checkoutQrWrap').innerHTML.includes('<svg'), true, 'QR Checkout SVG must render');
 

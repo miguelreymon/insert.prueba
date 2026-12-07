@@ -21,7 +21,8 @@ data class GameInfo(
     val biosUrl: String? = null,
     val storageRomSize: Long = 0L,
     val language: String = "",
-    val translationInfo: String = "Supabase Database"
+    val translationInfo: String = "Supabase Database",
+    val isDemo: Boolean = false
 )
 
 data class RetroSystem(
