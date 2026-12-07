@@ -1469,7 +1469,7 @@
       } else if (isWeb && (hasDemoInConsole || state.supabaseConnected === null)) {
         badgeHtml = '<span class="tile-web-badge">Demo</span>';
       } else {
-        badgeHtml = '<span class="tile-web-badge tile-lock-badge">🔒 VIP</span>';
+        badgeHtml = '<span class="tile-web-badge tile-lock-badge">🔒 Premium</span>';
       }
       return `
         <button type="button" class="console-tile ${isWeb ? 'playable' : ''} ${isSeries ? 'series-tile' : ''}" data-f data-console="${c.consoleKey}">
@@ -1705,14 +1705,22 @@
   }
 
   function getGamesForHub(consoleKey) {
+    const demoRank = (g) => (isGameDemo(g) ? 2 : (g && g.isDemo ? 1 : 0));
     const seriesCfg = getSeriesConfig(consoleKey);
     if (seriesCfg) {
       return state.games
         .filter((g) => seriesCfg.matcher(g))
         .slice()
-        .sort((a, b) => ((b.webPlayable ? 1 : 0) - (a.webPlayable ? 1 : 0)));
+        .sort((a, b) => {
+          const dr = demoRank(b) - demoRank(a);
+          if (dr !== 0) return dr;
+          return (b.webPlayable ? 1 : 0) - (a.webPlayable ? 1 : 0);
+        });
     }
-    return state.games.filter((g) => g.consoleKey === consoleKey);
+    return state.games
+      .filter((g) => g.consoleKey === consoleKey)
+      .slice()
+      .sort((a, b) => demoRank(b) - demoRank(a));
   }
 
   function applyConsoleColors(consoleKey) {

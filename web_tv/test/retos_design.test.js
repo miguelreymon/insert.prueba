@@ -550,12 +550,12 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
     removeItem: (k) => map.delete(k)
   });
 
-  // Only games with is_demo: true are playable in Guest mode; is_demo: false are 🔒 PREMIUM
+  // Only games with is_demo: true are playable in Guest mode and sort first after Top; is_demo: false are 🔒 PREMIUM
   const mockGames = [
-    { id: 'super-mario-bros-3', slug: 'super-mario-bros-3', title: 'Super Mario Bros. 3', emulator: 'NES', year: '1988', rom_url: 'https://example.com/smb3.nes', is_demo: true },
     { id: 'contra-nes', slug: 'contra-nes', title: 'Contra', emulator: 'NES', year: '1987', rom_url: 'https://example.com/contra.nes', is_demo: false },
     { id: 'castlevania-nes', slug: 'castlevania-nes', title: 'Castlevania', emulator: 'NES', year: '1986', rom_url: 'https://example.com/cv.nes', is_demo: false },
-    { id: 'zelda-nes', slug: 'zelda-nes', title: 'The Legend of Zelda', emulator: 'NES', year: '1986', rom_url: 'https://example.com/zelda.nes', is_demo: false },
+    { id: 'super-mario-bros-3', slug: 'super-mario-bros-3', title: 'Super Mario Bros. 3', emulator: 'NES', year: '1988', rom_url: 'https://example.com/smb3.nes', is_demo: true },
+    { id: 'zelda-nes', slug: 'zelda-nes', title: 'The Legend of Zelda', emulator: 'NES', year: '1986', rom_url: 'https://example.com/zelda.nes', is_demo: true },
     { id: 'ninja-gaiden', slug: 'ninja-gaiden', title: 'Ninja Gaiden', emulator: 'NES', year: '1988', rom_url: 'https://example.com/ng.nes', is_demo: false }
   ];
 
@@ -629,16 +629,24 @@ test('Freemium Guest Mode, Demo vs Premium gating, QR Checkout simulation, and n
   assert.equal(document.querySelector('#checkoutQuickDemoBtn'), null);
   document.querySelector('#apkModalCloseBtn').click();
 
-  // 2. Open NES Hub -> only games with is_demo: true are ▶ DEMO; others (even 2nd game Contra) are 🔒 PREMIUM
+  // Verify emulator carousel uses "🔒 Premium" instead of "🔒 VIP" when a console has no demos
+  const snesBadge = document.querySelector('#consoleCarousel .console-tile[data-console="snes"] .tile-web-badge');
+  assert.ok(snesBadge && snesBadge.textContent.includes('Premium'), 'Emulator lock badge must read Premium');
+
+  // 2. Open NES Hub -> demo games (is_demo: true) appear FIRST right after Top, followed by 🔒 PREMIUM games
   document.querySelector('#consoleCarousel .console-tile[data-console="nes"]').click();
   const cards = document.querySelectorAll('#hubGamesGrid .poster-card');
   assert.equal(cards.length, 5);
+  assert.equal(cards[0].getAttribute('data-game-id'), 'super-mario-bros-3');
+  assert.equal(cards[1].getAttribute('data-game-id'), 'zelda-nes');
   assert.equal(cards[0].querySelector('.poster-mode-pill').textContent, '▶ DEMO');
-  assert.equal(cards[1].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
+  assert.equal(cards[1].querySelector('.poster-mode-pill').textContent, '▶ DEMO');
+  assert.equal(cards[2].getAttribute('data-game-id'), 'contra-nes');
+  assert.equal(cards[2].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
   assert.equal(cards[4].querySelector('.poster-mode-pill').textContent, '🔒 PREMIUM');
 
-  // Clicking non-demo game Contra (cards[1]) in Guest mode opens QR Checkout modal (#apkModal)
-  cards[1].click();
+  // Clicking non-demo game Contra (cards[2]) in Guest mode opens QR Checkout modal (#apkModal)
+  cards[2].click();
   assert.equal(document.querySelector('#apkModal').classList.contains('hidden'), false);
   assert.equal(document.querySelector('#checkoutQrWrap').innerHTML.includes('<svg'), true, 'QR Checkout SVG must render');
 
