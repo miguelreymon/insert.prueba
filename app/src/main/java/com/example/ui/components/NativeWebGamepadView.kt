@@ -114,12 +114,18 @@ fun NativeWebGamepadView(
 
     val resolvedSystem = remember(systemId) { InputBridge.resolveSystemId(systemId) }
     val assetPath = remember(resolvedSystem) { InputBridge.getPadAssetPath(resolvedSystem) }
-    val targetUrl = remember(assetPath, isOverlayMode, vibrationEnabled) {
+    val targetUrl = remember(assetPath, isOverlayMode) {
         "file:///android_asset/$assetPath?embedded=1&overlay=${if (isOverlayMode) 1 else 0}&vib=${if (vibrationEnabled) 1 else 0}"
     }
     var pageLoaded by remember { mutableStateOf(false) }
+    val pushedState = remember {
+        object {
+            var vib: Boolean? = null
+            var statusKey: Pair<String, String>? = null
+        }
+    }
 
-    fun pushJsState(webView: WebView, vibOn: Boolean, text: String, cls: String) {
+    fun pushJsStatus(webView: WebView, text: String, cls: String) {
         val safeText = text
             .replace("\\", "\\\\")
             .replace("'", "\\'")
@@ -127,9 +133,17 @@ fun NativeWebGamepadView(
         val safeCls = cls
             .replace("\\", "\\\\")
             .replace("'", "\\'")
-        val script = "window.__setNativeVib && window.__setNativeVib(${if (vibOn) "true" else "false"}); " +
-            "window.__setNativeStatus && window.__setNativeStatus('$safeText', '$safeCls');"
-        webView.evaluateJavascript(script, null)
+        webView.evaluateJavascript(
+            "window.__setNativeStatus && window.__setNativeStatus('$safeText', '$safeCls');",
+            null
+        )
+    }
+
+    fun pushJsVib(webView: WebView, vibOn: Boolean) {
+        webView.evaluateJavascript(
+            "window.__setNativeVib && window.__setNativeVib(${if (vibOn) "true" else "false"});",
+            null
+        )
     }
 
     AndroidView(
@@ -181,7 +195,10 @@ fun NativeWebGamepadView(
                     override fun onPageFinished(view: WebView?, url: String?) {
                         pageLoaded = true
                         if (view != null) {
-                            pushJsState(view, latestVibration, latestStatusText, latestStatusClass)
+                            pushedState.vib = latestVibration
+                            pushedState.statusKey = latestStatusText to latestStatusClass
+                            pushJsVib(view, latestVibration)
+                            pushJsStatus(view, latestStatusText, latestStatusClass)
                         }
                     }
                 }
@@ -189,6 +206,8 @@ fun NativeWebGamepadView(
                 val baseLoadUrl = "file:///android_asset/$assetPath?embedded=1&overlay=${if (isOverlayMode) 1 else 0}&vib=${if (latestVibration) 1 else 0}"
                 tag = assetPath to isOverlayMode
                 pageLoaded = false
+                pushedState.vib = null
+                pushedState.statusKey = null
                 loadUrl(baseLoadUrl)
             }
         },
@@ -198,9 +217,19 @@ fun NativeWebGamepadView(
             if (currentKey != desiredKey) {
                 webView.tag = desiredKey
                 pageLoaded = false
+                pushedState.vib = null
+                pushedState.statusKey = null
                 webView.loadUrl(targetUrl)
             } else if (pageLoaded) {
-                pushJsState(webView, vibrationEnabled, statusText, statusClass)
+                if (pushedState.vib != vibrationEnabled) {
+                    pushedState.vib = vibrationEnabled
+                    pushJsVib(webView, vibrationEnabled)
+                }
+                val desiredStatus = statusText to statusClass
+                if (pushedState.statusKey != desiredStatus) {
+                    pushedState.statusKey = desiredStatus
+                    pushJsStatus(webView, statusText, statusClass)
+                }
             }
         },
         onRelease = { webView ->

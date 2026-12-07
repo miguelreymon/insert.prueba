@@ -9,40 +9,12 @@ import android.os.VibratorManager
 import android.util.Log
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,15 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -69,20 +34,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
 import com.example.companion.CompanionPhase
 import com.example.companion.TvCompanionManager
-import com.example.streaming.StreamLinkState
 import com.example.ui.components.NativeWebGamepadView
 import com.example.ui.theme.BgDark
-import com.example.ui.theme.LineBorder
-import com.example.ui.theme.PanelDark
-import com.example.ui.theme.RetroBlue
-import com.example.ui.theme.RetroGreen
-import com.example.ui.theme.RetroRed
-import com.example.ui.theme.RetroYellow
-import com.example.ui.theme.TextDim
-import com.example.ui.theme.TextInk
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.RumbleEvent
@@ -94,7 +49,6 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.roundToInt
 
 private const val TAG_COMPANION = "CompanionPadScreen"
 
@@ -190,82 +144,50 @@ fun CompanionPadScreen(
         }
 
         // =========================================================================
-        // 2. FOREGROUND Z-LAYER: Designed Browser Gamepad Shell (PS1 by default)
+        // 2. FOREGROUND Z-LAYER: Full-screen Designed Browser Gamepad (no top bar)
         // =========================================================================
+        val padStatusText = when {
+            !uiState.isSocketConnected -> "RECONECTANDO…"
+            uiState.phase == CompanionPhase.STREAMING -> "P1 · TV EN VIVO"
+            uiState.phase == CompanionPhase.LOADING_ROM || uiState.phase == CompanionPhase.BOOTING ->
+                "CARGANDO ${uiState.activeGame?.title ?: "PS1"}…"
+            uiState.phase == CompanionPhase.ERROR -> uiState.statusMessage.ifBlank { "ERROR" }
+            else -> "SALA ${uiState.roomCode.ifBlank { roomCode }}"
+        }
+        val padStatusClass = when {
+            !uiState.isSocketConnected || uiState.phase == CompanionPhase.ERROR -> "off"
+            uiState.phase == CompanionPhase.STREAMING -> ""
+            else -> "warn"
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF0B0B10))
                 .safeDrawingPadding()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            Column(
+            NativeWebGamepadView(
+                systemId = activePadSkin,
+                isOverlayMode = false,
+                vibrationEnabled = vibrationEnabled,
+                statusText = padStatusText,
+                statusClass = padStatusClass,
+                testTag = "native_web_gamepad_companion",
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Top HUD: Room status + background download/stream pill + Audio TV + Exit
-                CompanionTopHud(
-                    roomCode = uiState.roomCode.ifBlank { roomCode },
-                    isSocketConnected = uiState.isSocketConnected,
-                    phase = uiState.phase,
-                    gameTitle = uiState.activeGame?.title,
-                    downloadProgress = uiState.downloadProgress,
-                    statusMessage = uiState.statusMessage,
-                    linkState = uiState.streamLinkState,
-                    isAudioStreaming = uiState.isAudioStreaming,
-                    needsAudioPrompt = uiState.needsAudioPermissionPrompt,
-                    vibrationEnabled = vibrationEnabled,
-                    onRequestAudioCapture = onRequestAudioCapture,
-                    onToggleVibration = { vibrationEnabled = !vibrationEnabled },
-                    onReconnectStream = { TvCompanionManager.retryWebRtcOffer() },
-                    onExit = {
-                        TvCompanionManager.disconnect(sendExitSignal = true)
-                        onExit()
-                    }
-                )
-
-                val padStatusText = when {
-                    !uiState.isSocketConnected -> "RECONECTANDO…"
-                    uiState.phase == CompanionPhase.STREAMING -> "P1 · TV EN VIVO"
-                    uiState.phase == CompanionPhase.LOADING_ROM || uiState.phase == CompanionPhase.BOOTING ->
-                        "CARGANDO ${uiState.activeGame?.title ?: "PS1"}…"
-                    else -> "SALA ${uiState.roomCode.ifBlank { roomCode }}"
+                onButton = { btn, down ->
+                    TvCompanionManager.sendButtonInput(btn, down)
+                },
+                onAxis = { stick, x, y ->
+                    TvCompanionManager.sendAxisInput(stick, x, y)
+                },
+                onMenu = {
+                    TvCompanionManager.disconnect(sendExitSignal = true)
+                    onExit()
+                },
+                onSkinSelected = { skin ->
+                    activePadSkin = skin
                 }
-                val padStatusClass = when {
-                    !uiState.isSocketConnected -> "off"
-                    uiState.phase == CompanionPhase.STREAMING -> ""
-                    else -> "warn"
-                }
-
-                NativeWebGamepadView(
-                    systemId = activePadSkin,
-                    isOverlayMode = false,
-                    vibrationEnabled = vibrationEnabled,
-                    statusText = padStatusText,
-                    statusClass = padStatusClass,
-                    testTag = "native_web_gamepad_companion",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    onButton = { btn, down ->
-                        TvCompanionManager.sendButtonInput(btn, down)
-                    },
-                    onAxis = { stick, x, y ->
-                        TvCompanionManager.sendAxisInput(stick, x, y)
-                    },
-                    onMenu = {
-                        if (uiState.activeGame == null) {
-                            TvCompanionManager.sendMenuHomeToTv()
-                        } else {
-                            TvCompanionManager.disconnect(sendExitSignal = true)
-                            onExit()
-                        }
-                    },
-                    onSkinSelected = { skin ->
-                        activePadSkin = skin
-                    }
-                )
-            }
+            )
         }
     }
 }
@@ -469,236 +391,6 @@ private fun BackgroundPs1RetroHost(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun CompanionTopHud(
-    roomCode: String,
-    isSocketConnected: Boolean,
-    phase: CompanionPhase,
-    gameTitle: String?,
-    downloadProgress: Float,
-    statusMessage: String,
-    linkState: StreamLinkState,
-    isAudioStreaming: Boolean,
-    needsAudioPrompt: Boolean,
-    vibrationEnabled: Boolean,
-    onRequestAudioCapture: () -> Unit,
-    onToggleVibration: () -> Unit,
-    onReconnectStream: () -> Unit,
-    onExit: () -> Unit
-) {
-    val dotColor by animateColorAsState(
-        targetValue = when {
-            !isSocketConnected -> RetroRed
-            linkState == StreamLinkState.LIVE -> RetroGreen
-            phase == CompanionPhase.LOADING_ROM || phase == CompanionPhase.BOOTING -> RetroYellow
-            else -> RetroBlue
-        },
-        label = "hudDot"
-    )
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Left: Room & live game load/stream pill
-        Row(
-            modifier = Modifier.weight(1f, fill = false),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                color = PanelDark.copy(alpha = 0.92f),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.border(1.dp, LineBorder, RoundedCornerShape(99.dp))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                    Text(
-                        text = "SALA $roomCode",
-                        color = TextInk,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 0.8.sp
-                    )
-                }
-            }
-
-            Surface(
-                color = PanelDark.copy(alpha = 0.88f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .border(
-                        1.dp,
-                        when (phase) {
-                            CompanionPhase.STREAMING -> RetroGreen.copy(alpha = 0.55f)
-                            CompanionPhase.ERROR -> RetroRed.copy(alpha = 0.7f)
-                            else -> LineBorder
-                        },
-                        RoundedCornerShape(14.dp)
-                    )
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (phase == CompanionPhase.LOADING_ROM || phase == CompanionPhase.BOOTING) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(13.dp),
-                                strokeWidth = 2.dp,
-                                color = RetroYellow
-                            )
-                        } else if (phase == CompanionPhase.STREAMING) {
-                            Icon(
-                                imageVector = Icons.Default.Cast,
-                                contentDescription = stringResource(R.string.stream_notif_title),
-                                tint = RetroGreen,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Text(
-                            text = when (phase) {
-                                CompanionPhase.STANDBY -> stringResource(R.string.companion_waiting_label)
-                                CompanionPhase.LOADING_ROM ->
-                                    "${gameTitle ?: "PS1"} · ${downloadProgress.roundToInt()}%"
-                                CompanionPhase.BOOTING ->
-                                    "Arrancando ${gameTitle ?: "PS1"}…"
-                                CompanionPhase.STREAMING ->
-                                    if (isAudioStreaming) "TV HD 60fps + Audio" else "TV HD 60fps"
-                                CompanionPhase.ERROR -> statusMessage.ifBlank { "Error de juego" }
-                            },
-                            color = TextInk,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (phase == CompanionPhase.LOADING_ROM) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        LinearProgressIndicator(
-                            progress = { (downloadProgress / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .width(150.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(99.dp)),
-                            color = RetroYellow,
-                            trackColor = LineBorder
-                        )
-                    }
-                }
-            }
-        }
-
-        // Right: Audio TV CTA + Vibration + Reconnect + Exit
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (needsAudioPrompt) {
-                Button(
-                    onClick = onRequestAudioCapture,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RetroBlue,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("companion_enable_audio_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = stringResource(R.string.companion_enable_audio_cta),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.companion_enable_audio_cta),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-
-            if (phase == CompanionPhase.STREAMING && linkState != StreamLinkState.LIVE) {
-                IconButton(
-                    onClick = onReconnectStream,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(PanelDark)
-                        .border(1.dp, RetroYellow.copy(alpha = 0.6f), CircleShape)
-                        .testTag("companion_reconnect_stream")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Reconectar vídeo a la TV",
-                        tint = RetroYellow
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onToggleVibration,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(PanelDark)
-                    .border(
-                        1.dp,
-                        if (vibrationEnabled) RetroBlue.copy(alpha = 0.65f) else LineBorder,
-                        CircleShape
-                    )
-                    .testTag("companion_vibration_toggle")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Vibration,
-                    contentDescription = if (vibrationEnabled) "Desactivar vibración" else "Activar vibración",
-                    tint = if (vibrationEnabled) RetroBlue else TextDim
-                )
-            }
-
-            Button(
-                onClick = onExit,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PanelDark,
-                    contentColor = TextInk
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                modifier = Modifier
-                    .height(48.dp)
-                    .border(1.dp, LineBorder, RoundedCornerShape(99.dp))
-                    .testTag("companion_exit_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                    contentDescription = stringResource(R.string.companion_exit_label),
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Salir",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
     }
 }
 
