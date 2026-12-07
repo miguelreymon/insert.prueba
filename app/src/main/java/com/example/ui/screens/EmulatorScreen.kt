@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +66,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -84,6 +82,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CoreManager
+import com.example.data.InputBridge
 import com.example.data.RomManager
 import com.example.data.UserProfileManager
 import com.example.model.getGameInfo
@@ -98,6 +97,7 @@ import com.example.sabotage.SabotageStartManager
 import com.example.sabotage.SabotageType
 import com.example.speedrun.SpeedrunManager
 import com.example.speedrun.SpeedrunOverlay
+import com.example.ui.components.NativeWebGamepadView
 import com.example.ui.theme.BgDark
 import com.example.ui.theme.LineBorder
 import com.example.ui.theme.NunitoFontFamily
@@ -216,7 +216,7 @@ fun EmulatorScreen(
 
     var isEmulatorLoading by remember { mutableStateOf(true) }
     var retroViewInstance by remember { mutableStateOf<GLRetroView?>(null) }
-    var showTouchControls by remember { mutableStateOf(false) }
+    var showTouchControls by remember(isTvDevice) { mutableStateOf(!isTvDevice) }
     var retryCount by remember { mutableStateOf(0) }
     var activeCoreName by remember(gameInfo.system) {
         mutableStateOf(CoreManager.getCoreNameForSystem(gameInfo.system, context))
@@ -1463,204 +1463,53 @@ fun EmulatorScreen(
                 }
 
                 // =============================================================
-                // On-Screen Touch Gamepad Overlay (Hidden on TV)
+                // On-Screen Touch Gamepad Overlay (Same Designed Browser Pads, Hidden on TV)
                 // =============================================================
                 if (!isTvDevice && showTouchControls && !isEmulatorLoading && isRomReady && isCoreReady) {
-                    val isMultiButton = coreName != "fceumm" && coreName != "mednafen_ngp"
-                    val isN64 = coreName.startsWith("mupen64plus") || coreName == "parallel_n64"
-                    val hasAnalogDpad = isN64 || coreName == "ppsspp" || coreName == "flycast"
-                    val hasTriggers = coreName == "pcsx_rearmed" || coreName == "flycast"
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                    ) {
-                        if (isMultiButton) {
-                            Row(
-                                modifier = Modifier.align(Alignment.TopStart),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                PillButton(
-                                    label = "L",
-                                    onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L1, true) },
-                                    onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L1, false) }
-                                )
-                                if (hasTriggers) {
-                                    PillButton(
-                                        label = "L2",
-                                        onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L2, true) },
-                                        onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L2, false) }
-                                    )
-                                }
-                                if (isN64) {
-                                    PillButton(
-                                        label = "Z",
-                                        onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L2, true) },
-                                        onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_L2, false) }
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.align(Alignment.TopEnd),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (hasTriggers) {
-                                    PillButton(
-                                        label = "R2",
-                                        onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_R2, true) },
-                                        onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_R2, false) }
-                                    )
-                                }
-                                PillButton(
-                                    label = "R",
-                                    onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_R1, true) },
-                                    onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_R1, false) }
-                                )
-                            }
-                        }
-
-                        // Left: Virtual D-Pad
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .size(150.dp)
-                        ) {
-                            // UP
-                            TouchButton(
-                                text = "▲",
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .size(46.dp),
-                                onDown = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_UP, true)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, -1f, activeOnlinePort)
-                                },
-                                onUp = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_UP, false)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, activeOnlinePort)
-                                }
-                            )
-                            // DOWN
-                            TouchButton(
-                                text = "▼",
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .size(46.dp),
-                                onDown = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_DOWN, true)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, 1f, activeOnlinePort)
-                                },
-                                onUp = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_DOWN, false)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, activeOnlinePort)
-                                }
-                            )
-                            // LEFT
-                            TouchButton(
-                                text = "◀",
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .size(46.dp),
-                                onDown = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_LEFT, true)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, -1f, 0f, activeOnlinePort)
-                                },
-                                onUp = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_LEFT, false)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, activeOnlinePort)
-                                }
-                            )
-                            // RIGHT
-                            TouchButton(
-                                text = "▶",
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .size(46.dp),
-                                onDown = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_RIGHT, true)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 1f, 0f, activeOnlinePort)
-                                },
-                                onUp = {
-                                    sendNativeInput(KeyEvent.KEYCODE_DPAD_RIGHT, false)
-                                    if (hasAnalogDpad) retroViewInstance?.sendMotionEvent(com.swordfish.libretrodroid.LibretroDroid.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, activeOnlinePort)
-                                }
-                            )
-                        }
-
-                        // Center: SELECT & START
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            PillButton(
-                                label = if (coreName == "fbneo" || coreName == "mame2003_plus") "COIN" else "SELECT",
-                                onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_SELECT, true) },
-                                onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_SELECT, false) }
-                            )
-                            PillButton(
-                                label = "START",
-                                onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_START, true) },
-                                onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_START, false) }
-                            )
-                        }
-
-                        // Right: Action Buttons (A, B, X, Y)
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(150.dp)
-                        ) {
-                            // A button (East)
-                            TouchButton(
-                                text = "A",
-                                color = RetroRed,
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .size(48.dp),
-                                onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_A, true) },
-                                onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_A, false) }
-                            )
-
-                            // B button (South)
-                            TouchButton(
-                                text = "B",
-                                color = RetroYellow,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .size(48.dp),
-                                onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_B, true) },
-                                onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_B, false) }
-                            )
-
-                            // X button (North) - For SNES / PS1 / Arcade / N64
-                            if (isMultiButton) {
-                                TouchButton(
-                                    text = "X",
-                                    color = RetroBlue,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .size(48.dp),
-                                    onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_X, true) },
-                                    onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_X, false) }
-                                )
-                            }
-
-                            // Y button (West) - For SNES / PS1 / Arcade / N64
-                            if (isMultiButton) {
-                                TouchButton(
-                                    text = "Y",
-                                    color = RetroGreen,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .size(48.dp),
-                                    onDown = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_Y, true) },
-                                    onUp = { sendNativeInput(KeyEvent.KEYCODE_BUTTON_Y, false) }
-                                )
-                            }
-                        }
+                    val padSystemId = remember(gameInfo.system, coreName) {
+                        InputBridge.resolveSystemId(gameInfo.system.ifBlank { coreName })
                     }
+                    val hasAnalogDpad = coreName.startsWith("mupen64plus") ||
+                        coreName == "parallel_n64" ||
+                        coreName == "ppsspp" ||
+                        coreName == "flycast"
+                    val dpadHeld = remember(padSystemId, retryCount) {
+                        java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+                    }
+
+                    NativeWebGamepadView(
+                        systemId = padSystemId,
+                        isOverlayMode = true,
+                        vibrationEnabled = true,
+                        testTag = "native_web_gamepad_overlay",
+                        modifier = Modifier.fillMaxSize(),
+                        onButton = { btn, down ->
+                            if (isOnlineTurnMatch && !isMyOnlineTurn && down) return@NativeWebGamepadView
+                            InputBridge.sendPad(
+                                retroView = retroViewInstance,
+                                player = activeOnlinePort,
+                                button = btn,
+                                down = down,
+                                system = padSystemId
+                            )
+                            val upper = btn.uppercase()
+                            if (hasAnalogDpad && (upper == "UP" || upper == "DOWN" || upper == "LEFT" || upper == "RIGHT")) {
+                                dpadHeld[upper] = down
+                                val ax = (if (dpadHeld["RIGHT"] == true) 1f else 0f) -
+                                    (if (dpadHeld["LEFT"] == true) 1f else 0f)
+                                val ay = (if (dpadHeld["DOWN"] == true) 1f else 0f) -
+                                    (if (dpadHeld["UP"] == true) 1f else 0f)
+                                InputBridge.sendAxis(retroViewInstance, activeOnlinePort, "L", ax, ay)
+                            }
+                        },
+                        onAxis = { stick, x, y ->
+                            if (isOnlineTurnMatch && !isMyOnlineTurn && (x != 0f || y != 0f)) {
+                                return@NativeWebGamepadView
+                            }
+                            InputBridge.sendAxis(retroViewInstance, activeOnlinePort, stick, x, y)
+                        },
+                        onMenu = { onExitEmulator() }
+                    )
                 }
 
                 // =============================================================
@@ -1984,74 +1833,6 @@ fun EmulatorScreen(
                 }
             )
         }
-    }
-}
-
-@Composable
-private fun TouchButton(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = RetroWhite,
-    onDown: () -> Unit,
-    onUp: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-            .border(1.5.dp, color.copy(alpha = 0.85f), CircleShape)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        onDown()
-                        tryAwaitRelease()
-                        onUp()
-                    }
-                )
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = TextStyle(
-                fontFamily = PressStart2PFontFamily,
-                fontSize = 12.sp,
-                color = color
-            )
-        )
-    }
-}
-
-@Composable
-private fun PillButton(
-    label: String,
-    modifier: Modifier = Modifier,
-    onDown: () -> Unit,
-    onUp: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .border(1.5.dp, TextDim, RoundedCornerShape(12.dp))
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        onDown()
-                        tryAwaitRelease()
-                        onUp()
-                    }
-                )
-            }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                fontFamily = PressStart2PFontFamily,
-                fontSize = 8.sp,
-                color = RetroWhite
-            )
-        )
     }
 }
 

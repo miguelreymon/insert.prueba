@@ -434,6 +434,15 @@ object TvCompanionManager {
                 streamer?.onRemoteIceCandidate(cand)
             }
 
+            "rtc_request" -> {
+                val room = m.optString("room")
+                if (room.isNotBlank() && !room.equals(_state.value.roomCode, ignoreCase = true)) return
+                if (activeRetroView != null && _state.value.phase == CompanionPhase.STREAMING) {
+                    Log.d(TAG, "TV requested fresh WebRTC offer (rtc_request)")
+                    streamer?.startOrRestart(clientId)
+                }
+            }
+
             "native_stop" -> {
                 stopActiveGameKeepRoom()
             }
@@ -504,12 +513,22 @@ object TvCompanionManager {
             cur.phase != CompanionPhase.ERROR &&
             cur.phase != CompanionPhase.STANDBY
         ) {
+            val isNewReceiverPage = cur.activeLaunchId != launchId
+            if (isNewReceiverPage) {
+                _state.update { it.copy(activeLaunchId = launchId) }
+            }
             sendNativeStatus(
                 launchId = launchId,
                 state = phaseToWireState(cur.phase),
                 progress = cur.downloadProgress,
                 message = cur.statusMessage
             )
+            if (cur.phase == CompanionPhase.STREAMING &&
+                (isNewReceiverPage || streamer?.linkState?.value != StreamLinkState.LIVE)
+            ) {
+                Log.d(TAG, "Re-sending WebRTC offer to active TV receiver (newPage=$isNewReceiverPage)")
+                streamer?.startOrRestart(clientId)
+            }
             return
         }
 

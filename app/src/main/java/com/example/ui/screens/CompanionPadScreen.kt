@@ -10,15 +10,10 @@ import android.util.Log
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -47,15 +41,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,24 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -94,12 +73,12 @@ import com.example.R
 import com.example.companion.CompanionPhase
 import com.example.companion.TvCompanionManager
 import com.example.streaming.StreamLinkState
+import com.example.ui.components.NativeWebGamepadView
 import com.example.ui.theme.BgDark
 import com.example.ui.theme.LineBorder
 import com.example.ui.theme.PanelDark
 import com.example.ui.theme.RetroBlue
 import com.example.ui.theme.RetroGreen
-import com.example.ui.theme.RetroPurple
 import com.example.ui.theme.RetroRed
 import com.example.ui.theme.RetroYellow
 import com.example.ui.theme.TextDim
@@ -115,11 +94,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private const val TAG_COMPANION = "CompanionPadScreen"
 
@@ -140,6 +115,7 @@ fun CompanionPadScreen(
     val uiState by TvCompanionManager.state.collectAsStateWithLifecycle()
 
     var vibrationEnabled by remember { mutableStateOf(true) }
+    var activePadSkin by remember { mutableStateOf("ps1") }
     var autoAudioPromptTriggered by remember { mutableStateOf(false) }
 
     val vibrator = remember(context) {
@@ -152,18 +128,6 @@ fun CompanionPadScreen(
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
         }.getOrNull()
-    }
-
-    fun triggerClickHaptic() {
-        if (!vibrationEnabled || vibrator == null || !vibrator.hasVibrator()) return
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createOneShot(18L, 85))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(18L)
-            }
-        }
     }
 
     fun triggerRumble(strengthStrong: Float, strengthWeak: Float) {
@@ -226,26 +190,18 @@ fun CompanionPadScreen(
         }
 
         // =========================================================================
-        // 2. FOREGROUND Z-LAYER: Opaque PS1 DualShock Studio Controller
+        // 2. FOREGROUND Z-LAYER: Designed Browser Gamepad Shell (PS1 by default)
         // =========================================================================
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF1E2232),
-                            Color(0xFF10121C),
-                            BgDark
-                        )
-                    )
-                )
+                .background(Color(0xFF0B0B10))
                 .safeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 // Top HUD: Room status + background download/stream pill + Audio TV + Exit
                 CompanionTopHud(
@@ -268,169 +224,47 @@ fun CompanionPadScreen(
                     }
                 )
 
-                // DualShock Controller Body
-                BoxWithConstraints(
+                val padStatusText = when {
+                    !uiState.isSocketConnected -> "RECONECTANDO…"
+                    uiState.phase == CompanionPhase.STREAMING -> "P1 · TV EN VIVO"
+                    uiState.phase == CompanionPhase.LOADING_ROM || uiState.phase == CompanionPhase.BOOTING ->
+                        "CARGANDO ${uiState.activeGame?.title ?: "PS1"}…"
+                    else -> "SALA ${uiState.roomCode.ifBlank { roomCode }}"
+                }
+                val padStatusClass = when {
+                    !uiState.isSocketConnected -> "off"
+                    uiState.phase == CompanionPhase.STREAMING -> ""
+                    else -> "warn"
+                }
+
+                NativeWebGamepadView(
+                    systemId = activePadSkin,
+                    isOverlayMode = false,
+                    vibrationEnabled = vibrationEnabled,
+                    statusText = padStatusText,
+                    statusClass = padStatusClass,
+                    testTag = "native_web_gamepad_companion",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .padding(top = 6.dp)
-                ) {
-                    val compact = maxHeight < 300.dp
-                    val shoulderH = if (compact) 48.dp else 52.dp
-                    val dpadSize = minOf(maxHeight * 0.56f, maxWidth * 0.24f).coerceIn(112.dp, 168.dp)
-                    val diamondSize = dpadSize
-                    val stickSize = minOf(maxHeight * 0.36f, maxWidth * 0.16f).coerceIn(76.dp, 114.dp)
-
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        // Top Shoulders + SELECT / START
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DualShockShoulderButton(
-                                    label = "L2",
-                                    width = 76.dp,
-                                    height = shoulderH,
-                                    testTag = "pad_btn_l2",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("L2", down)
-                                    }
-                                )
-                                DualShockShoulderButton(
-                                    label = "L1",
-                                    width = 76.dp,
-                                    height = shoulderH,
-                                    testTag = "pad_btn_l1",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("L1", down)
-                                    }
-                                )
-                            }
-
-                            // Center SELECT / HOME / START cluster
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                DualShockCenterPill(
-                                    label = "SELECT",
-                                    testTag = "pad_btn_select",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("SELECT", down)
-                                    }
-                                )
-                                if (uiState.activeGame == null) {
-                                    Surface(
-                                        color = PanelDark,
-                                        shape = RoundedCornerShape(99.dp),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .border(1.dp, RetroYellow.copy(alpha = 0.5f), RoundedCornerShape(99.dp))
-                                            .clickable {
-                                                triggerClickHaptic()
-                                                TvCompanionManager.sendMenuHomeToTv()
-                                            }
-                                            .testTag("pad_btn_tv_menu")
-                                    ) {
-                                        Text(
-                                            text = "MENÚ TV",
-                                            color = RetroYellow,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                                DualShockCenterPill(
-                                    label = "START",
-                                    testTag = "pad_btn_start",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("START", down)
-                                    }
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DualShockShoulderButton(
-                                    label = "R1",
-                                    width = 76.dp,
-                                    height = shoulderH,
-                                    testTag = "pad_btn_r1",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("R1", down)
-                                    }
-                                )
-                                DualShockShoulderButton(
-                                    label = "R2",
-                                    width = 76.dp,
-                                    height = shoulderH,
-                                    testTag = "pad_btn_r2",
-                                    onStateChange = { down ->
-                                        if (down) triggerClickHaptic()
-                                        TvCompanionManager.sendButtonInput("R2", down)
-                                    }
-                                )
-                            }
+                        .weight(1f),
+                    onButton = { btn, down ->
+                        TvCompanionManager.sendButtonInput(btn, down)
+                    },
+                    onAxis = { stick, x, y ->
+                        TvCompanionManager.sendAxisInput(stick, x, y)
+                    },
+                    onMenu = {
+                        if (uiState.activeGame == null) {
+                            TvCompanionManager.sendMenuHomeToTv()
+                        } else {
+                            TvCompanionManager.disconnect(sendExitSignal = true)
+                            onExit()
                         }
-
-                        // Main Deck: D-Pad + Dual Analog Sticks + Action Diamond
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Left: PS1 Directional D-Pad
-                            DualShockDPad(
-                                size = dpadSize,
-                                onDirectionChanged = { dir, down ->
-                                    if (down) triggerClickHaptic()
-                                    TvCompanionManager.sendButtonInput(dir, down)
-                                }
-                            )
-
-                            // Center: Dual Analog Sticks (L / R)
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 28.dp),
-                                verticalAlignment = Alignment.Bottom,
-                                modifier = Modifier.padding(top = if (compact) 14.dp else 28.dp)
-                            ) {
-                                DualShockAnalogStick(
-                                    label = "L",
-                                    size = stickSize,
-                                    testTag = "pad_stick_left",
-                                    onAxis = { x, y -> TvCompanionManager.sendAxisInput("L", x, y) }
-                                )
-                                DualShockAnalogStick(
-                                    label = "R",
-                                    size = stickSize,
-                                    testTag = "pad_stick_right",
-                                    onAxis = { x, y -> TvCompanionManager.sendAxisInput("R", x, y) }
-                                )
-                            }
-
-                            // Right: Signature PlayStation Triangle / Circle / Cross / Square
-                            DualShockFaceButtons(
-                                size = diamondSize,
-                                onButtonChange = { btn, down ->
-                                    if (down) triggerClickHaptic()
-                                    TvCompanionManager.sendButtonInput(btn, down)
-                                }
-                            )
-                        }
+                    },
+                    onSkinSelected = { skin ->
+                        activePadSkin = skin
                     }
-                }
+                )
             }
         }
     }
@@ -868,462 +702,4 @@ private fun CompanionTopHud(
     }
 }
 
-@Composable
-private fun DualShockShoulderButton(
-    label: String,
-    width: Dp,
-    height: Dp,
-    testTag: String,
-    onStateChange: (Boolean) -> Unit
-) {
-    var pressed by remember { mutableStateOf(false) }
 
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .width(width)
-            .height(height)
-            .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-            .background(
-                Brush.verticalGradient(
-                    if (pressed) {
-                        listOf(Color(0xFF474C5E), Color(0xFF282C38))
-                    } else {
-                        listOf(Color(0xFF6B7082), Color(0xFF3A3E4D))
-                    }
-                )
-            )
-            .border(
-                1.5.dp,
-                if (pressed) RetroBlue else Color(0xFF8B90A6),
-                RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-            )
-            .pointerInput(label) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
-                    onStateChange(true)
-                    try {
-                        do {
-                            val ev = awaitPointerEvent()
-                        } while (ev.changes.any { it.pressed })
-                    } finally {
-                        pressed = false
-                        onStateChange(false)
-                    }
-                }
-            }
-            .testTag(testTag)
-    ) {
-        Text(
-            text = label,
-            color = if (pressed) RetroYellow else Color.White,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 0.8.sp
-        )
-    }
-}
-
-@Composable
-private fun DualShockCenterPill(
-    label: String,
-    testTag: String,
-    onStateChange: (Boolean) -> Unit
-) {
-    var pressed by remember { mutableStateOf(false) }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .height(48.dp)
-            .padding(vertical = 8.dp)
-            .width(72.dp)
-            .clip(RoundedCornerShape(99.dp))
-            .background(if (pressed) Color(0xFF3E4254) else Color(0xFF242836))
-            .border(1.5.dp, if (pressed) RetroYellow else LineBorder, RoundedCornerShape(99.dp))
-            .pointerInput(label) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
-                    onStateChange(true)
-                    try {
-                        do {
-                            val ev = awaitPointerEvent()
-                        } while (ev.changes.any { it.pressed })
-                    } finally {
-                        pressed = false
-                        onStateChange(false)
-                    }
-                }
-            }
-            .testTag(testTag)
-    ) {
-        Text(
-            text = label,
-            color = if (pressed) RetroYellow else TextDim,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.8.sp
-        )
-    }
-}
-
-@Composable
-private fun DualShockDPad(
-    size: Dp,
-    onDirectionChanged: (String, Boolean) -> Unit
-) {
-    var activeDirs by remember { mutableStateOf(emptySet<String>()) }
-    var boxSize by remember { mutableStateOf(IntSize.Zero) }
-
-    fun updateFromOffset(offset: Offset) {
-        if (boxSize.width <= 0 || boxSize.height <= 0) return
-        val cx = boxSize.width / 2f
-        val cy = boxSize.height / 2f
-        val dx = offset.x - cx
-        val dy = offset.y - cy
-        val r = minOf(cx, cy)
-        val dist = hypot(dx, dy)
-        val next = mutableSetOf<String>()
-        if (dist > r * 0.18f) {
-            val angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble()))
-            if (angle in -67.5..67.5) next.add("RIGHT")
-            if (angle >= 112.5 || angle <= -112.5) next.add("LEFT")
-            if (angle in 22.5..157.5) next.add("DOWN")
-            if (angle in -157.5..-22.5) next.add("UP")
-        }
-        if (next != activeDirs) {
-            (activeDirs - next).forEach { dir -> onDirectionChanged(dir, false) }
-            (next - activeDirs).forEach { dir -> onDirectionChanged(dir, true) }
-            activeDirs = next
-        }
-    }
-
-    fun releaseAll() {
-        activeDirs.forEach { dir -> onDirectionChanged(dir, false) }
-        activeDirs = emptySet()
-    }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(size)
-            .onSizeChanged { boxSize = it }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    updateFromOffset(down.position)
-                    try {
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            val active = ev.changes.firstOrNull { it.pressed }
-                            if (active == null) break
-                            updateFromOffset(active.position)
-                        }
-                    } finally {
-                        releaseAll()
-                    }
-                }
-            }
-            .testTag("pad_dpad")
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-            val armW = w * 0.34f
-            val leftX = (w - armW) / 2f
-            val topY = (h - armW) / 2f
-
-            // Outer circular well
-            drawCircle(
-                color = Color(0xFF0A0C12),
-                radius = w * 0.49f
-            )
-            drawCircle(
-                color = Color(0xFF282C3D),
-                radius = w * 0.49f,
-                style = Stroke(width = 3f)
-            )
-
-            // Cross Arms
-            drawRoundRect(
-                color = Color(0xFF2E3242),
-                topLeft = Offset(w * 0.08f, topY),
-                size = androidx.compose.ui.geometry.Size(w * 0.84f, armW),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f, 14f)
-            )
-            drawRoundRect(
-                color = Color(0xFF2E3242),
-                topLeft = Offset(leftX, h * 0.08f),
-                size = androidx.compose.ui.geometry.Size(armW, h * 0.84f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f, 14f)
-            )
-
-            // Direction highlight glows
-            val hiColor = Color(0xFF38BDF8)
-            val baseArrow = Color(0xFF6B7186)
-
-            fun arrow(dir: String, cx: Float, cy: Float, angle: Float) {
-                val active = dir in activeDirs
-                val r = armW * 0.24f
-                val rad = Math.toRadians(angle.toDouble())
-                val p1 = Offset(cx + cos(rad).toFloat() * r, cy + sin(rad).toFloat() * r)
-                val p2 = Offset(
-                    cx + cos(rad + 2.3).toFloat() * r,
-                    cy + sin(rad + 2.3).toFloat() * r
-                )
-                val p3 = Offset(
-                    cx + cos(rad - 2.3).toFloat() * r,
-                    cy + sin(rad - 2.3).toFloat() * r
-                )
-                val path = Path().apply {
-                    moveTo(p1.x, p1.y)
-                    lineTo(p2.x, p2.y)
-                    lineTo(p3.x, p3.y)
-                    close()
-                }
-                drawPath(path, color = if (active) hiColor else baseArrow)
-            }
-
-            arrow("UP", w / 2f, h * 0.20f, -90f)
-            arrow("DOWN", w / 2f, h * 0.80f, 90f)
-            arrow("LEFT", w * 0.20f, h / 2f, 180f)
-            arrow("RIGHT", w * 0.80f, h / 2f, 0f)
-
-            // Center pivot dimple
-            drawCircle(
-                color = Color(0xFF1A1D28),
-                radius = armW * 0.28f
-            )
-        }
-    }
-}
-
-@Composable
-private fun DualShockAnalogStick(
-    label: String,
-    size: Dp,
-    testTag: String,
-    onAxis: (Float, Float) -> Unit
-) {
-    var knobX by remember { mutableFloatStateOf(0f) }
-    var knobY by remember { mutableFloatStateOf(0f) }
-    var isTouching by remember { mutableStateOf(false) }
-    var boxSize by remember { mutableStateOf(IntSize.Zero) }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(size)
-                .onSizeChanged { boxSize = it }
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0xFF0A0B10), Color(0xFF202432))
-                    )
-                )
-                .border(
-                    1.5.dp,
-                    if (isTouching) RetroBlue else Color(0xFF34394B),
-                    CircleShape
-                )
-                .pointerInput(label) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        isTouching = true
-                        fun push(pos: Offset) {
-                            val r = (minOf(boxSize.width, boxSize.height) * 0.34f).coerceAtLeast(1f)
-                            val cx = boxSize.width / 2f
-                            val cy = boxSize.height / 2f
-                            val dx = pos.x - cx
-                            val dy = pos.y - cy
-                            val dist = hypot(dx, dy)
-                            val scale = if (dist > r) r / dist else 1f
-                            val clampedX = dx * scale
-                            val clampedY = dy * scale
-                            knobX = clampedX
-                            knobY = clampedY
-                            onAxis((clampedX / r).coerceIn(-1f, 1f), (clampedY / r).coerceIn(-1f, 1f))
-                        }
-                        push(down.position)
-                        try {
-                            while (true) {
-                                val ev = awaitPointerEvent()
-                                val active = ev.changes.firstOrNull { it.pressed } ?: break
-                                push(active.position)
-                            }
-                        } finally {
-                            isTouching = false
-                            knobX = 0f
-                            knobY = 0f
-                            onAxis(0f, 0f)
-                        }
-                    }
-                }
-                .testTag(testTag)
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(knobX.roundToInt(), knobY.roundToInt()) }
-                    .size(size * 0.66f)
-                    .shadow(6.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(Color(0xFF53586C), Color(0xFF2B2F3D), Color(0xFF151822))
-                        )
-                    )
-                    .border(1.5.dp, if (isTouching) RetroBlue else Color(0xFF666C84), CircleShape)
-            )
-        }
-        Text(
-            text = label,
-            color = TextDim,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-private enum class Ps1Symbol {
-    TRIANGLE, CIRCLE, CROSS, SQUARE
-}
-
-@Composable
-private fun DualShockFaceButtons(
-    size: Dp,
-    onButtonChange: (String, Boolean) -> Unit
-) {
-    val btnSize = (size * 0.36f).coerceAtLeast(48.dp)
-    Box(modifier = Modifier.size(size)) {
-        Ps1FaceButton(
-            name = "TRIANGLE",
-            symbol = Ps1Symbol.TRIANGLE,
-            accent = RetroGreen,
-            size = btnSize,
-            testTag = "pad_btn_triangle",
-            modifier = Modifier.align(Alignment.TopCenter),
-            onStateChange = { down -> onButtonChange("TRIANGLE", down) }
-        )
-        Ps1FaceButton(
-            name = "CIRCLE",
-            symbol = Ps1Symbol.CIRCLE,
-            accent = RetroRed,
-            size = btnSize,
-            testTag = "pad_btn_circle",
-            modifier = Modifier.align(Alignment.CenterEnd),
-            onStateChange = { down -> onButtonChange("CIRCLE", down) }
-        )
-        Ps1FaceButton(
-            name = "CROSS",
-            symbol = Ps1Symbol.CROSS,
-            accent = RetroBlue,
-            size = btnSize,
-            testTag = "pad_btn_cross",
-            modifier = Modifier.align(Alignment.BottomCenter),
-            onStateChange = { down -> onButtonChange("CROSS", down) }
-        )
-        Ps1FaceButton(
-            name = "SQUARE",
-            symbol = Ps1Symbol.SQUARE,
-            accent = RetroPurple,
-            size = btnSize,
-            testTag = "pad_btn_square",
-            modifier = Modifier.align(Alignment.CenterStart),
-            onStateChange = { down -> onButtonChange("SQUARE", down) }
-        )
-    }
-}
-
-@Composable
-private fun Ps1FaceButton(
-    name: String,
-    symbol: Ps1Symbol,
-    accent: Color,
-    size: Dp,
-    testTag: String,
-    modifier: Modifier = Modifier,
-    onStateChange: (Boolean) -> Unit
-) {
-    var pressed by remember { mutableStateOf(false) }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(size)
-            .shadow(if (pressed) 1.dp else 6.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.radialGradient(
-                    if (pressed) {
-                        listOf(Color(0xFF424658), Color(0xFF1A1D26))
-                    } else {
-                        listOf(Color(0xFF565B70), Color(0xFF252834), Color(0xFF14161E))
-                    }
-                )
-            )
-            .border(
-                width = if (pressed) 2.dp else 1.dp,
-                color = if (pressed) accent else Color(0xFF404458),
-                shape = CircleShape
-            )
-            .pointerInput(name) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    pressed = true
-                    onStateChange(true)
-                    try {
-                        do {
-                            val ev = awaitPointerEvent()
-                        } while (ev.changes.any { it.pressed })
-                    } finally {
-                        pressed = false
-                        onStateChange(false)
-                    }
-                }
-            }
-            .testTag(testTag)
-    ) {
-        Canvas(modifier = Modifier.size(size * 0.46f)) {
-            val w = this.size.width
-            val h = this.size.height
-            val stroke = Stroke(
-                width = w * 0.14f,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            val tint = if (pressed) accent.copy(alpha = 1f) else accent.copy(alpha = 0.92f)
-            when (symbol) {
-                Ps1Symbol.TRIANGLE -> {
-                    val path = Path().apply {
-                        moveTo(w * 0.5f, h * 0.1f)
-                        lineTo(w * 0.9f, h * 0.85f)
-                        lineTo(w * 0.1f, h * 0.85f)
-                        close()
-                    }
-                    drawPath(path, color = tint, style = stroke)
-                }
-                Ps1Symbol.CIRCLE -> {
-                    drawCircle(color = tint, radius = w * 0.39f, style = stroke)
-                }
-                Ps1Symbol.CROSS -> {
-                    drawLine(tint, Offset(w * 0.15f, h * 0.15f), Offset(w * 0.85f, h * 0.85f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-                    drawLine(tint, Offset(w * 0.85f, h * 0.15f), Offset(w * 0.15f, h * 0.85f), strokeWidth = stroke.width, cap = StrokeCap.Round)
-                }
-                Ps1Symbol.SQUARE -> {
-                    drawRect(
-                        color = tint,
-                        topLeft = Offset(w * 0.14f, h * 0.14f),
-                        size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.72f),
-                        style = stroke
-                    )
-                }
-            }
-        }
-    }
-}

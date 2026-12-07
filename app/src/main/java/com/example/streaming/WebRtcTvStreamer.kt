@@ -176,7 +176,9 @@ class WebRtcTvStreamer(
 
             val iceServers = listOf(
                 PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer()
+                PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
+                PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
             )
             val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
                 sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -192,10 +194,10 @@ class WebRtcTvStreamer(
                 ?: throw IllegalStateException("No se pudo crear PeerConnection")
             peerConnection = pc
 
-            // Video pipeline (PixelCopy on GLRetroView -> OES texture -> hardware H264/VP8 @ 60fps)
+            // Video pipeline (PixelCopy on GLRetroView -> I420 -> VP8/H264 @ 60fps)
             val helper = SurfaceTextureHelper.create("IcWebRtcVideoThread", egl.eglBaseContext)
                 .also { surfaceTextureHelper = it }
-            val vSource = pcf.createVideoSource(true).also { videoSource = it }
+            val vSource = pcf.createVideoSource(false).also { videoSource = it }
             val capturer = PixelCopyVideoCapturer(viewProvider).also { videoCapturer = it }
             capturer.initialize(helper, appContext, vSource.capturerObserver)
             capturer.startCapture(VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_FPS)
@@ -208,19 +210,19 @@ class WebRtcTvStreamer(
                 params.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
                 params.encodings.forEach { enc ->
                     enc.maxBitrateBps = 4_500_000
-                    enc.minBitrateBps = 1_500_000
+                    enc.minBitrateBps = 1_200_000
                     enc.maxFramerate = VIDEO_FPS
                 }
                 sender.parameters = params
             }
 
-            // Prefer hardware-friendly H264 first, then VP8
+            // Prefer universally supported VP8 first (HW + libvpx SW fallback), then H264 & VP9
             runCatching {
                 val videoCaps = pcf.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO)
                 val ordered = videoCaps.codecs.sortedBy { codec ->
                     when {
-                        codec.name.equals("H264", ignoreCase = true) -> 0
-                        codec.name.equals("VP8", ignoreCase = true) -> 1
+                        codec.name.equals("VP8", ignoreCase = true) -> 0
+                        codec.name.equals("H264", ignoreCase = true) -> 1
                         codec.name.equals("VP9", ignoreCase = true) -> 2
                         else -> 3
                     }
@@ -305,7 +307,10 @@ class WebRtcTvStreamer(
                 val adm = admRef[0]
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && proj != null && adm != null) {
                     val audioInputObj = runCatching {
-                        JavaAudioDeviceModule::class.java.getField("audioInput").get(adm)
+                        JavaAudioDeviceModule::class.java
+                            .getDeclaredField("audioInput")
+                            .apply { isAccessible = true }
+                            .get(adm)
                     }.getOrNull()
                     val injected = if (audioInputObj != null) {
                         injectPlaybackCaptureIntoWebRtc(audioInputObj, proj)

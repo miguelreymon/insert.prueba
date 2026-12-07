@@ -99,6 +99,10 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 .ar.u{left:calc(var(--u)*15.8);top:calc(var(--u)*1.6);border-bottom:calc(var(--u)*3.4) solid #86868c;border-top:0}.ar.d{left:calc(var(--u)*15.8);bottom:calc(var(--u)*1.6);border-top:calc(var(--u)*3.4) solid #86868c;border-bottom:0}
 .ar.l{left:calc(var(--u)*1.6);top:calc(var(--u)*15.8);border-right:calc(var(--u)*3.4) solid #86868c;border-left:0}.ar.r{right:calc(var(--u)*1.6);top:calc(var(--u)*15.8);border-left:calc(var(--u)*3.4) solid #86868c;border-right:0}
 .dwrap{perspective:calc(var(--u)*100)}
+html.ic-embedded #go,html.ic-embedded #rot,html.ic-embedded #bc,html.ic-embedded #bp{display:none!important}
+html.ic-overlay,html.ic-overlay body,html.ic-overlay #stage{background:transparent!important}
+html.ic-overlay .shell,html.ic-overlay .tray,html.ic-overlay .fplate,html.ic-overlay .capsule,html.ic-overlay .logo,html.ic-overlay .st,html.ic-overlay .row{display:none!important}
+html.ic-overlay .z,html.ic-overlay .dwrap,html.ic-overlay .pl,html.ic-overlay .lb{opacity:.86}
 </style>
 </head>
 <body>
@@ -140,7 +144,9 @@ html,body{margin:0;height:100%;background:#0b0b10;overflow:hidden;overscroll-beh
 const KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', x: 'A', X: 'A', z: 'B', Z: 'B', s: 'X', S: 'X', a: 'Y', A: 'Y', q: 'L', Q: 'L', w: 'R', W: 'R', Shift: 'SELECT', Enter: 'START' };
 const $ = s => document.querySelector(s);
 const CAN_VIB = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
-let snd = true, vib = CAN_VIB, AC, cur = new Set();
+const NATIVE_BRIDGE = typeof window !== 'undefined' ? window.AndroidNativePad : null;
+const HAS_VIB = CAN_VIB || !!(NATIVE_BRIDGE && NATIVE_BRIDGE.vibrate);
+let snd = true, vib = HAS_VIB, AC, cur = new Set();
 const ptr = new Map(), keys = new Set(), zones = [...document.querySelectorAll('[data-z]')].filter(z => z.dataset.z !== 'stick');
 
 function tick(down) { if (!snd) return; try {
@@ -150,7 +156,7 @@ function tick(down) { if (!snd) return; try {
   s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t);
   if (down) { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(50, t + .05);
     og.gain.setValueAtTime(.2, t); og.gain.exponentialRampToValueAtTime(.001, t + .06); o.connect(og); og.connect(AC.destination); o.start(t); o.stop(t + .07); } } catch (e) {} }
-const buzz = d => { try { if (d && vib && CAN_VIB) navigator.vibrate(32); } catch (e) {} };
+const buzz = d => { try { if (d && vib) { if (NATIVE_BRIDGE && NATIVE_BRIDGE.vibrate) NATIVE_BRIDGE.vibrate(32); else if (CAN_VIB) navigator.vibrate(32); } } catch (e) {} };
 
 function hit(x, y) {
   const out = new Set(); let best = null, bd = 9;
@@ -179,7 +185,7 @@ function update() {
 const calcSx = ry => (-ry / 9 * .6) + 'cqw';
 
 const st = $('#stage');
-st.addEventListener('pointerdown', e => { if (e.target.closest('.sb')) return; ptr.set(e.pointerId, { b: hit(e.clientX, e.clientY) }); update(); });
+st.addEventListener('pointerdown', e => { if (e.target.closest('.sb')) return; if (e.cancelable) e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_err) {} ptr.set(e.pointerId, { b: hit(e.clientX, e.clientY) }); update(); });
 st.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (p) { p.b = hit(e.clientX, e.clientY); update(); } });
 ['pointerup', 'pointercancel'].forEach(t => st.addEventListener(t, e => { ptr.delete(e.pointerId); update(); }));
 function releaseAll() { ptr.clear(); keys.clear(); update(); }
@@ -194,13 +200,13 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 $('#bs').onclick = e => { snd = !snd; e.currentTarget.setAttribute('aria-pressed', snd); };
 const bv = $('#bv');
 if (bv) {
-  if (!CAN_VIB) { bv.style.display = 'none'; vib = false; }
+  if (!HAS_VIB) { bv.style.display = 'none'; vib = false; }
   else {
     bv.setAttribute('aria-pressed', vib);
     bv.onclick = e => {
       vib = !vib;
       e.currentTarget.setAttribute('aria-pressed', vib);
-      if (vib) { try { const ok = navigator.vibrate(45); if (ok === false) { vib = false; e.currentTarget.setAttribute('aria-pressed', false); } } catch (err) {} }
+      if (vib) { buzz(1); }
     };
   }
 }
@@ -219,6 +225,13 @@ let lock; async function wake() { try { if (navigator.wakeLock && !document.hidd
 let ws, player = 0, wsOK = false, tries = 0, refSeq = 1;
 const THIS_SYS = 'snes';
 const QS = new URLSearchParams(location.search);
+const EMBEDDED = QS.get('embedded') === '1' || !!NATIVE_BRIDGE;
+const OVERLAY = QS.get('overlay') === '1';
+if (EMBEDDED) {
+  document.documentElement.classList.add('ic-embedded');
+  if (OVERLAY) document.documentElement.classList.add('ic-overlay');
+  if (QS.get('vib') === '0') { vib = false; if (bv) bv.setAttribute('aria-pressed', false); }
+}
 const ROOM = (QS.get('room') || '').trim().toUpperCase();
 const SB_HOST = (QS.get('sb') || 'jncqbrijyptefsgljwjx.supabase.co').trim();
 const SB_KEY = 'sb_publishable_sDt_KaaLFQwIRcGOTqjHiA_3WIxRQV3';
@@ -243,6 +256,10 @@ function syncSkinUi() {
 function chooseSkin(choice) {
   $('#skm').style.display = 'none';
   releaseAll();
+  if (EMBEDDED && NATIVE_BRIDGE && NATIVE_BRIDGE.onChangeSkin) {
+    NATIVE_BRIDGE.onChangeSkin(choice === 'auto' ? THIS_SYS : choice);
+    return;
+  }
   if (choice === 'auto') {
     manualSkin = false;
     try { history.replaceState(null, '', buildNavUrl(THIS_SYS, false)); } catch (e) {}
@@ -400,14 +417,23 @@ function connect() {
   }
   ws.onclose = () => { wsOK = false; player = 0; tries++; stopCamera(); setLed(); releaseAll(); setTimeout(connect, Math.min(tries * 800, 4000)); };
 }
-addEventListener('pagehide', () => { if (ROOM) sendMsg({ t: 'leave' }); stopCamera(); });
-window.PADSEND = (b, d) => sendMsg({ t: 'btn', b, d });
-window.PADMENU = () => sendMsg({ t: 'menu' });
-setInterval(() => {
-  if (ROOM && ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb_' + (refSeq++) }));
-  sendMsg({ t: 'ping' });
-}, 8000);
-syncCamBtn(); setLed(); connect();
+window.__setNativeVib = on => { vib = !!on; if (bv) bv.setAttribute('aria-pressed', vib); };
+window.__setNativeStatus = (txt, cls) => { const led = $('#led'), pl = $('#pl'); if (pl) pl.textContent = txt || 'P1 CONECTADO'; if (led) led.className = 'led' + (cls ? ' ' + cls : ''); };
+if (EMBEDDED) {
+  wsOK = true; player = 1;
+  window.PADSEND = (b, d) => { if (NATIVE_BRIDGE && NATIVE_BRIDGE.onButton) NATIVE_BRIDGE.onButton(String(b), !!d); };
+  window.PADMENU = () => { if (NATIVE_BRIDGE && NATIVE_BRIDGE.onMenu) NATIVE_BRIDGE.onMenu(); };
+  syncCamBtn(); setLed();
+} else {
+  addEventListener('pagehide', () => { if (ROOM) sendMsg({ t: 'leave' }); stopCamera(); });
+  window.PADSEND = (b, d) => sendMsg({ t: 'btn', b, d });
+  window.PADMENU = () => sendMsg({ t: 'menu' });
+  setInterval(() => {
+    if (ROOM && ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb_' + (refSeq++) }));
+    sendMsg({ t: 'ping' });
+  }, 8000);
+  syncCamBtn(); setLed(); connect();
+}
 </script>
 </body>
 </html>

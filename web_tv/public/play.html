@@ -4318,6 +4318,11 @@
       var pendingIce = [];
       var remoteDescSet = false;
       var remoteStream = new MediaStream();
+      var gotLiveVideo = false;
+      var autoMutedFallback = false;
+      var lastRtcReqAt = 0;
+      var rtcWatchdog = null;
+      var hostStreaming = false;
       var videoEl = document.getElementById('nativeVideo');
       var fallbackBtn = document.getElementById('liteFallbackBtn');
       if (fallbackBtn) {
@@ -4330,6 +4335,8 @@
       document.getElementById('game').style.display = 'none';
       if (videoEl) {
         videoEl.style.display = 'block';
+        videoEl.playsInline = true;
+        videoEl.autoplay = true;
         videoEl.muted = soundMuted;
         videoEl.volume = soundMuted ? 0 : 1;
       }
@@ -4339,6 +4346,31 @@
         'Abre el código QR en tu móvil (Sala ' + cfg.roomCode + ') para arrancar ' + cfg.title + ' en tu teléfono.',
         true
       );
+
+      function hasLiveVideoFrame() {
+        return !!(videoEl && videoEl.videoWidth > 0 && videoEl.readyState >= 2);
+      }
+
+      function markVideoLiveIfReady() {
+        if (!hasLiveVideoFrame()) return false;
+        gotLiveVideo = true;
+        if (rtcWatchdog) {
+          clearInterval(rtcWatchdog);
+          rtcWatchdog = null;
+        }
+        hideLiteStatus();
+        var qr = document.getElementById('qrOverlay');
+        if (qr) qr.style.display = 'none';
+        return true;
+      }
+
+      if (videoEl) {
+        ['loadeddata', 'playing', 'resize', 'canplay'].forEach(function (evName) {
+          videoEl.addEventListener(evName, function () {
+            markVideoLiveIfReady();
+          });
+        });
+      }
 
       function buildLaunchPayload() {
         return {
@@ -4365,14 +4397,44 @@
         nativeBridge.send(buildLaunchPayload());
       }
 
+      function requestRtcOfferIfNeeded(force) {
+        if (hasLiveVideoFrame()) {
+          markVideoLiveIfReady();
+          return;
+        }
+        var now = Date.now();
+        if (!force && now - lastRtcReqAt < 2400) return;
+        lastRtcReqAt = now;
+        nativeBridge.send({
+          t: 'rtc_request',
+          room: cfg.roomCode,
+          cid: nativeBridge.getHostCid() || undefined
+        });
+      }
+
+      function ensureRtcWatchdog() {
+        if (rtcWatchdog || hasLiveVideoFrame()) return;
+        rtcWatchdog = setInterval(function () {
+          if (hasLiveVideoFrame()) {
+            markVideoLiveIfReady();
+            return;
+          }
+          if (hostStreaming && (!pc || !remoteDescSet || pc.connectionState === 'failed' || pc.connectionState === 'disconnected')) {
+            requestRtcOfferIfNeeded(false);
+          }
+        }, 2800);
+      }
+
       function tryPlayVideo() {
         if (!videoEl) return;
-        videoEl.muted = soundMuted;
-        videoEl.volume = soundMuted ? 0 : 1;
+        var shouldMute = soundMuted || autoMutedFallback;
+        videoEl.muted = shouldMute;
+        videoEl.volume = shouldMute ? 0 : 1;
         var p = videoEl.play();
         if (p && typeof p.catch === 'function') {
           p.catch(function () {
-            // Browser blocked unmuted autoplay: start muted and show unlock prompt
+            // Browser blocked unmuted autoplay: lock muted fallback and show unlock prompt
+            autoMutedFallback = true;
             videoEl.muted = true;
             videoEl.play().catch(function () {});
             if (!soundMuted) soundHint.classList.add('show');
@@ -4384,6 +4446,7 @@
         onButton: function () {},
         unlockAudio: function () {
           if (!videoEl) return;
+          autoMutedFallback = false;
           if (!soundMuted) {
             videoEl.muted = false;
             videoEl.volume = 1;
@@ -4393,12 +4456,17 @@
         }
       };
 
-      function closePeer() {
+      function closePeer(keepPendingIce) {
         remoteDescSet = false;
-        pendingIce = [];
+        gotLiveVideo = false;
+        if (!keepPendingIce) pendingIce = [];
         if (pc) {
           try { pc.onicecandidate = null; pc.ontrack = null; pc.onconnectionstatechange = null; pc.close(); } catch (_e) {}
           pc = null;
+        }
+        remoteStream = new MediaStream();
+        if (videoEl) {
+          try { videoEl.srcObject = null; } catch (_e) {}
         }
       }
 
@@ -4407,7 +4475,9 @@
         pc = new RTCPeerConnection({
           iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
           ],
           bundlePolicy: 'max-bundle',
           rtcpMuxPolicy: 'require'
@@ -4430,7 +4500,7 @@
         pc.ontrack = function (ev) {
           var tracks = (ev.streams && ev.streams[0]) ? ev.streams[0].getTracks() : [ev.track];
           tracks.forEach(function (tr) {
-            if (!remoteStream.getTracks().some(function (t) { return t.id === tr.id; })) {
+            if (tr && !remoteStream.getTracks().some(function (t) { return t.id === tr.id; })) {
               remoteStream.addTrack(tr);
             }
           });
@@ -4445,7 +4515,9 @@
               });
             }
           } catch (_e) {}
-          hideLiteStatus();
+          if (!markVideoLiveIfReady()) {
+            setLiteStatus('Sincronizando vídeo HD…', 'Recibiendo señal en directo desde tu móvil…', false);
+          }
           var qr = document.getElementById('qrOverlay');
           if (qr) qr.style.display = 'none';
         };
@@ -4453,9 +4525,12 @@
         pc.onconnectionstatechange = function () {
           if (!pc) return;
           if (pc.connectionState === 'connected') {
-            hideLiteStatus();
+            if (!markVideoLiveIfReady()) {
+              setLiteStatus('Conectado · Esperando primer fotograma…', 'Iniciando vídeo de ' + cfg.title + '…', false);
+            }
           } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
             setLiteStatus('Reconectando vídeo HD…', 'Esperando respuesta de tu móvil en sala ' + cfg.roomCode + '…', false);
+            requestRtcOfferIfNeeded(false);
           }
         };
         return pc;
@@ -4475,12 +4550,22 @@
         }
         var pct = (typeof m.progress === 'number' && m.progress >= 0) ? (' (' + Math.round(m.progress) + '%)') : '';
         if (m.state === 'loading') {
+          hostStreaming = false;
           setLiteStatus('Cargando en tu móvil' + pct, m.message || ('Descargando ' + cfg.title + '… Tu pantalla móvil ya es el mando PS1.'), false);
         } else if (m.state === 'booting') {
+          hostStreaming = false;
           setLiteStatus('Arrancando PlayStation 1…', m.message || 'Preparando vídeo HD 60fps y audio estéreo…', false);
         } else if (m.state === 'streaming') {
-          hideLiteStatus();
+          hostStreaming = true;
+          if (!markVideoLiveIfReady()) {
+            setLiteStatus('Conectando vídeo HD en directo…', 'Estableciendo transmisión WebRTC desde tu móvil…', false);
+            ensureRtcWatchdog();
+            if (!pc || !remoteDescSet) {
+              requestRtcOfferIfNeeded(false);
+            }
+          }
         } else if (m.state === 'error') {
+          hostStreaming = false;
           setLiteStatus('Error en la app móvil', m.message || 'No se pudo cargar el juego en el teléfono.', true);
         }
       };
@@ -4488,7 +4573,8 @@
       nativeBridge.onRtcOffer = async function (m) {
         if (!m || !m.sdp) return;
         try {
-          closePeer();
+          var hadOldSession = !!(pc && remoteDescSet);
+          closePeer(!hadOldSession);
           var peer = ensurePeer();
           await peer.setRemoteDescription({ type: 'offer', sdp: m.sdp });
           remoteDescSet = true;
@@ -4525,13 +4611,15 @@
       };
 
       nativeBridge.onExit = function () {
-        closePeer();
+        if (rtcWatchdog) { clearInterval(rtcWatchdog); rtcWatchdog = null; }
+        closePeer(false);
         location.href = '/';
       };
 
       window.addEventListener('pagehide', function () {
+        if (rtcWatchdog) { clearInterval(rtcWatchdog); rtcWatchdog = null; }
         try { nativeBridge.send({ t: 'native_stop', room: cfg.roomCode }); } catch (_e) {}
-        closePeer();
+        closePeer(false);
       });
 
       var resendTimer = setInterval(function () {
